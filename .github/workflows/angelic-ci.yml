@@ -69,7 +69,7 @@ jobs:
              app/src/main/jniLibs/arm64-v8a/libangelic_core.so
 
       - name: Configure Gradle cache
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Run release content validator
         run: python3 scripts/validate_release_content.py
