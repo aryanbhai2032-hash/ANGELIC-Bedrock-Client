@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="primary">#A78BFA</color>
+    <color name="on_primary">#0B0D17</color>
+
+    <color name="secondary">#C4B5FD</color>
+    <color name="on_secondary">#0B0D17</color>
+
+    <color name="primary_container">#231D42</color>
+    <color name="on_primary_container">#E9D5FF</color>
+
+    <color name="tertiary">#C4B5FD</color>
+    <color name="on_tertiary">#0F1426</color>
+    <color name="external_mod_ad">#FFB74D</color>
+
+    <color name="error">#F87171</color>
+    <color name="on_error">#0B0D17</color>
+
+    <color name="background">#05060C</color>
+    <color name="surface">#0F1426</color>
+    <color name="surface_variant">#161B30</color>
+    <color name="on_background">#F8FAFF</color>
+    <color name="on_surface">#F8FAFF</color>
+    <color name="on_surface_variant">#C4B5FD</color>
+
+    <color name="outline">#33C9D3EB</color>
+    <color name="divider">#22C9D3EB</color>
+
+    <color name="white">#FFFFFF</color>
+    <color name="scrim">#BB05060C</color>
+
+    <color name="glow_green">#C4B5FD</color>
+    <color name="glow_cyan">#A78BFA</color>
+
+    <color name="abi_label_text">#F8FAFF</color>
+    <color name="accent_text">#C4B5FD</color>
+
+    <color name="text_primary">#F8FAFF</color>
+    <color name="text_secondary">#9AA3BD</color>
+    <color name="qa_icon_color">#F8FAFF</color>
+
+    <color name="ui_chrome">#0A0D18</color>
+    <color name="ui_default">#1A2038</color>
+    <color name="ui_segment">@color/primary</color>
+    <color name="ui_border">@color/outline</color>
+    <color name="ui_input">#141827</color>
+    <color name="ui_strip">#0C1020</color>
+    <color name="ui_muted">#9AA3BD</color>
+    <color name="ui_heading">#C4B5FD</color>
+    <color name="ui_card_surface">#CC0F1426</color>
+    <color name="ui_card_stroke">#38C9D3EB</color>
+    <color name="ui_inner_card_stroke">#22C9D3EB</color>
+    <color name="ui_danger">#F87171</color>
+    <color name="ui_danger_soft">#3A1D2B</color>
+    <color name="ui_warning_soft">#33270F</color>
+    <color name="ui_warning">#FBBF24</color>
+</resources>

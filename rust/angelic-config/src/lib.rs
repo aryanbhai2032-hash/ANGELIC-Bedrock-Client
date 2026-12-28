@@ -1,0 +1,508 @@
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::Path;
+use thiserror::Error;
+
+pub const CONFIG_SCHEMA_VERSION: u32 = 1;
+pub const MIN_SUPPORTED_MC_VERSION: &str = "1.21.80";
+
+#[derive(Debug, Error)]
+pub enum ConfigError {
+    #[error("I/O error: {0}")]
+    Io(#[from] std::io::Error),
+    #[error("JSON error: {0}")]
+    Json(#[from] serde_json::Error),
+    #[error("Validation error: {0}")]
+    Validation(String),
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ThemeMode {
+    HeavenlyDarkGlass,
+    LightGlass,
+}
+
+impl Default for ThemeMode {
+    fn default() -> Self {
+        Self::HeavenlyDarkGlass
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum PerformanceMode {
+    Quality,
+    Balanced,
+    Lightweight,
+}
+
+impl Default for PerformanceMode {
+    fn default() -> Self {
+        Self::Balanced
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum StartupBehavior {
+    Home,
+    LastTab,
+    QuickLaunch,
+}
+
+impl Default for StartupBehavior {
+    fn default() -> Self {
+        Self::Home
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct GeneralConfig {
+    pub client_enabled: bool,
+    pub show_watermark: bool,
+    pub notification_toasts: bool,
+    pub start_on_minecraft: bool,
+    pub language: String,
+    pub startup_behavior: StartupBehavior,
+    pub opening_animation_enabled: bool,
+}
+
+impl Default for GeneralConfig {
+    fn default() -> Self {
+        Self {
+            client_enabled: true,
+            show_watermark: true,
+            notification_toasts: true,
+            start_on_minecraft: true,
+            language: "en".to_string(),
+            startup_behavior: StartupBehavior::Home,
+            opening_animation_enabled: true,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct PerformanceConfig {
+    pub mode: PerformanceMode,
+    pub ui_animations_enabled: bool,
+    pub background_particles: bool,
+    pub background_blur: bool,
+    pub diagnostics_overlay: bool,
+    pub max_particle_count: u32,
+}
+
+impl Default for PerformanceConfig {
+    fn default() -> Self {
+        Self {
+            mode: PerformanceMode::Balanced,
+            ui_animations_enabled: true,
+            background_particles: true,
+            background_blur: true,
+            diagnostics_overlay: false,
+            max_particle_count: 28,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct GameConfig {
+    pub version_isolation: bool,
+    pub foreground_service: bool,
+    pub lower_touch_latency: bool,
+    pub pause_menu_only_mod_menu: bool,
+    pub hide_launcher_hud_in_menus: bool,
+    pub mod_menu_opacity: u32,
+    pub mod_menu_button_opacity: u32,
+    pub auto_backup_worlds_notice: bool,
+}
+
+impl Default for GameConfig {
+    fn default() -> Self {
+        Self {
+            version_isolation: false,
+            foreground_service: false,
+            lower_touch_latency: true,
+            pause_menu_only_mod_menu: false,
+            hide_launcher_hud_in_menus: true,
+            mod_menu_opacity: 92,
+            mod_menu_button_opacity: 85,
+            auto_backup_worlds_notice: true,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct ThemeConfig {
+    pub mode: ThemeMode,
+    pub accent_hex: String,
+    pub glow_intensity: f32,
+    pub panel_opacity: f32,
+    pub animation_intensity: f32,
+    pub background_style: String,
+}
+
+impl Default for ThemeConfig {
+    fn default() -> Self {
+        Self {
+            mode: ThemeMode::HeavenlyDarkGlass,
+            accent_hex: "#A78BFA".to_string(),
+            glow_intensity: 0.72,
+            panel_opacity: 0.72,
+            animation_intensity: 0.85,
+            background_style: "angelic_moonlight".to_string(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct AccountConfig {
+    pub launcher_managed_mc_login: bool,
+    pub auto_sync_local_backups: bool,
+}
+
+impl Default for AccountConfig {
+    fn default() -> Self {
+        Self {
+            launcher_managed_mc_login: false,
+            auto_sync_local_backups: true,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct HudElementLayout {
+    pub id: String,
+    pub label: String,
+    pub enabled: bool,
+    /// Normalized screen coordinate (0.0..=1.0)
+    pub x: f32,
+    /// Normalized screen coordinate (0.0..=1.0)
+    pub y: f32,
+    pub scale: f32,
+    pub opacity: f32,
+    pub text_size_sp: f32,
+    pub color_hex: String,
+    pub bg_color_hex: String,
+    pub locked: bool,
+}
+
+impl Default for HudElementLayout {
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            label: String::new(),
+            enabled: true,
+            x: 0.05,
+            y: 0.05,
+            scale: 1.0,
+            opacity: 0.9,
+            text_size_sp: 13.0,
+            color_hex: "#F8FAFF".to_string(),
+            bg_color_hex: "#0F1426".to_string(),
+            locked: false,
+        }
+    }
+}
+
+pub fn default_hud_layout() -> Vec<HudElementLayout> {
+    vec![
+        HudElementLayout {
+            id: "angelic_watermark".into(),
+            label: "ANGELIC Watermark".into(),
+            enabled: true,
+            x: 0.03,
+            y: 0.04,
+            scale: 1.0,
+            opacity: 0.92,
+            text_size_sp: 13.0,
+            color_hex: "#C4B5FD".into(),
+            bg_color_hex: "#0F1426".into(),
+            locked: false,
+        },
+        HudElementLayout {
+            id: "fps_display".into(),
+            label: "FPS Counter".into(),
+            enabled: true,
+            x: 0.03,
+            y: 0.14,
+            scale: 1.0,
+            opacity: 0.9,
+            text_size_sp: 13.0,
+            color_hex: "#F8FAFF".into(),
+            bg_color_hex: "#0F1426".into(),
+            locked: false,
+        },
+        HudElementLayout {
+            id: "cps_display".into(),
+            label: "CPS Counter".into(),
+            enabled: false,
+            x: 0.03,
+            y: 0.24,
+            scale: 1.0,
+            opacity: 0.9,
+            text_size_sp: 13.0,
+            color_hex: "#F8FAFF".into(),
+            bg_color_hex: "#0F1426".into(),
+            locked: false,
+        },
+        HudElementLayout {
+            id: "custom_crosshair".into(),
+            label: "Custom Crosshair".into(),
+            enabled: false,
+            x: 0.50,
+            y: 0.50,
+            scale: 1.0,
+            opacity: 0.95,
+            text_size_sp: 14.0,
+            color_hex: "#E9D5FF".into(),
+            bg_color_hex: "#000000".into(),
+            locked: true,
+        },
+        HudElementLayout {
+            id: "session_stats".into(),
+            label: "Session Timer".into(),
+            enabled: false,
+            x: 0.78,
+            y: 0.04,
+            scale: 0.95,
+            opacity: 0.85,
+            text_size_sp: 12.0,
+            color_hex: "#CBD5F5".into(),
+            bg_color_hex: "#0F1426".into(),
+            locked: false,
+        },
+        HudElementLayout {
+            id: "device_telemetry".into(),
+            label: "RAM / Device".into(),
+            enabled: false,
+            x: 0.78,
+            y: 0.14,
+            scale: 0.9,
+            opacity: 0.85,
+            text_size_sp: 11.0,
+            color_hex: "#9AA3BD".into(),
+            bg_color_hex: "#0F1426".into(),
+            locked: false,
+        },
+        HudElementLayout {
+            id: "keystrokes_hud".into(),
+            label: "Keystrokes".into(),
+            enabled: false,
+            x: 0.03,
+            y: 0.58,
+            scale: 1.0,
+            opacity: 0.82,
+            text_size_sp: 12.0,
+            color_hex: "#F8FAFF".into(),
+            bg_color_hex: "#0F1426".into(),
+            locked: false,
+        },
+    ]
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct AngelicConfig {
+    pub schema_version: u32,
+    pub active_profile_id: String,
+    pub general: GeneralConfig,
+    pub performance: PerformanceConfig,
+    pub game: GameConfig,
+    pub theme: ThemeConfig,
+    pub account: AccountConfig,
+    pub hud_layout: Vec<HudElementLayout>,
+    pub hud_profiles: BTreeMap<String, Vec<HudElementLayout>>,
+    pub active_hud_profile: String,
+}
+
+impl Default for AngelicConfig {
+    fn default() -> Self {
+        let layout = default_hud_layout();
+        let mut hud_profiles = BTreeMap::new();
+        hud_profiles.insert("Default".to_string(), layout.clone());
+        Self {
+            schema_version: CONFIG_SCHEMA_VERSION,
+            active_profile_id: "default".to_string(),
+            general: GeneralConfig::default(),
+            performance: PerformanceConfig::default(),
+            game: GameConfig::default(),
+            theme: ThemeConfig::default(),
+            account: AccountConfig::default(),
+            hud_layout: layout,
+            hud_profiles,
+            active_hud_profile: "Default".to_string(),
+        }
+    }
+}
+
+pub fn normalize_hex_color(input: &str, fallback: &str) -> String {
+    let trimmed = input.trim();
+    let hex = trimmed.strip_prefix('#').unwrap_or(trimmed);
+    let valid_len = hex.len() == 6 || hex.len() == 8;
+    if valid_len && hex.chars().all(|c| c.is_ascii_hexdigit()) {
+        format!("#{}", hex.to_ascii_uppercase())
+    } else {
+        fallback.to_string()
+    }
+}
+
+impl AngelicConfig {
+    pub fn validate_and_clamp(&mut self) {
+        if self.schema_version == 0 || self.schema_version > CONFIG_SCHEMA_VERSION {
+            self.schema_version = CONFIG_SCHEMA_VERSION;
+        }
+        if self.general.language.trim().is_empty() {
+            self.general.language = "en".to_string();
+        }
+        self.performance.max_particle_count = self.performance.max_particle_count.clamp(0, 80);
+        self.game.mod_menu_opacity = self.game.mod_menu_opacity.clamp(50, 100);
+        self.game.mod_menu_button_opacity = self.game.mod_menu_button_opacity.clamp(25, 100);
+
+        self.theme.accent_hex = normalize_hex_color(&self.theme.accent_hex, "#A78BFA");
+        self.theme.glow_intensity = self.theme.glow_intensity.clamp(0.0, 1.0);
+        self.theme.panel_opacity = self.theme.panel_opacity.clamp(0.35, 0.98);
+        self.theme.animation_intensity = self.theme.animation_intensity.clamp(0.0, 1.0);
+
+        if self.hud_layout.is_empty() {
+            self.hud_layout = default_hud_layout();
+        }
+        for el in &mut self.hud_layout {
+            el.x = el.x.clamp(0.0, 0.98);
+            el.y = el.y.clamp(0.0, 0.96);
+            el.scale = el.scale.clamp(0.5, 2.2);
+            el.opacity = el.opacity.clamp(0.15, 1.0);
+            el.text_size_sp = el.text_size_sp.clamp(8.0, 28.0);
+            el.color_hex = normalize_hex_color(&el.color_hex, "#F8FAFF");
+            el.bg_color_hex = normalize_hex_color(&el.bg_color_hex, "#0F1426");
+        }
+        if self.hud_profiles.is_empty() {
+            self.hud_profiles
+                .insert("Default".to_string(), self.hud_layout.clone());
+        }
+        if !self.hud_profiles.contains_key(&self.active_hud_profile) {
+            self.active_hud_profile = self
+                .hud_profiles
+                .keys()
+                .next()
+                .cloned()
+                .unwrap_or_else(|| "Default".to_string());
+        }
+        if self.active_profile_id.trim().is_empty() {
+            self.active_profile_id = "default".to_string();
+        }
+    }
+
+    pub fn load_or_recover(path: &Path) -> (Self, Option<String>) {
+        if !path.exists() {
+            return (Self::default(), None);
+        }
+        match fs::read_to_string(path) {
+            Ok(raw) => match serde_json::from_str::<Self>(&raw) {
+                Ok(mut cfg) => {
+                    cfg.validate_and_clamp();
+                    (cfg, None)
+                }
+                Err(err) => {
+                    let backup = path.with_extension("json.bak");
+                    if backup.exists() {
+                        if let Ok(bak_raw) = fs::read_to_string(&backup) {
+                            if let Ok(mut cfg) = serde_json::from_str::<Self>(&bak_raw) {
+                                cfg.validate_and_clamp();
+                                return (
+                                    cfg,
+                                    Some(format!(
+                                        "Recovered config from backup after parse error: {err}"
+                                    )),
+                                );
+                            }
+                        }
+                    }
+                    let _ = fs::write(path.with_extension("json.corrupt"), raw);
+                    (
+                        Self::default(),
+                        Some(format!(
+                            "Reset corrupted config to defaults (backup saved): {err}"
+                        )),
+                    )
+                }
+            },
+            Err(err) => (
+                Self::default(),
+                Some(format!("Unable to read config; using defaults: {err}")),
+            ),
+        }
+    }
+
+    pub fn save_atomic(&self, path: &Path) -> Result<(), ConfigError> {
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let mut clean = self.clone();
+        clean.validate_and_clamp();
+        let json = serde_json::to_string_pretty(&clean)?;
+        let tmp = path.with_extension("json.tmp");
+        let bak = path.with_extension("json.bak");
+        fs::write(&tmp, &json)?;
+        if path.exists() {
+            let _ = fs::copy(path, &bak);
+        }
+        fs::rename(&tmp, path)?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn temp_path(name: &str) -> std::path::PathBuf {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        std::env::temp_dir().join(format!("angelic_cfg_{name}_{nanos}.json"))
+    }
+
+    #[test]
+    fn clamps_invalid_values_and_colors() {
+        let mut cfg = AngelicConfig::default();
+        cfg.theme.accent_hex = "not-a-hex".into();
+        cfg.theme.glow_intensity = 9.0;
+        cfg.theme.panel_opacity = 0.01;
+        cfg.game.mod_menu_opacity = 5;
+        cfg.hud_layout[0].scale = 99.0;
+        cfg.validate_and_clamp();
+        assert_eq!(cfg.theme.accent_hex, "#A78BFA");
+        assert!((cfg.theme.glow_intensity - 1.0).abs() < f32::EPSILON);
+        assert!((cfg.theme.panel_opacity - 0.35).abs() < f32::EPSILON);
+        assert_eq!(cfg.game.mod_menu_opacity, 50);
+        assert!((cfg.hud_layout[0].scale - 2.2).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn atomic_save_and_corrupt_recovery() {
+        let path = temp_path("recover");
+        let mut cfg = AngelicConfig::default();
+        cfg.general.language = "ja".into();
+        cfg.save_atomic(&path).unwrap();
+        // Save a second time so .bak exists
+        cfg.general.language = "de".into();
+        cfg.save_atomic(&path).unwrap();
+        // Corrupt primary file
+        fs::write(&path, "{broken json").unwrap();
+        let (loaded, warning) = AngelicConfig::load_or_recover(&path);
+        assert!(warning.is_some());
+        assert_eq!(loaded.general.language, "ja");
+        let _ = fs::remove_file(&path);
+        let _ = fs::remove_file(path.with_extension("json.bak"));
+    }
+}

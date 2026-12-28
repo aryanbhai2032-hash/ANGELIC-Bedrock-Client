@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "headline": "ANGELIC v0.1.0",
+  "summary": "Initial ANGELIC release built on LiteLDev/LeviLauncher-Android with Heavenly Dark Glass UI and Rust core engine.",
+  "sections": [
+    {
+      "title": "v0.1.0 - Initial Release",
+      "items": [
+        {
+          "text": "Added Heavenly Dark Glass Compose interface with responsive landscape rail, two-panel Settings, and portrait navigation."
+        },
+        {
+          "text": "Added animated winged opening splash screen obeying Performance Mode and reduced animation preferences."
+        },
+        {
+          "text": "Added Rust core workspace (config, modules, profiles, performance, core, android-bridge) via libangelic_core.so."
+        },
+        {
+          "text": "Preserved LeviLauncher-Android multi-version management, Play Store verification, accounts, worlds, packs, and native mods."
+        },
+        {
+          "text": "Added ANGELIC Custom Crosshair, Watermark, Session Timer, and real RAM telemetry in-game overlays."
+        }
+      ]
+    }
+  ]
+}

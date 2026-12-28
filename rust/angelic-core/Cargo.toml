@@ -1,0 +1,14 @@
+[package]
+name = "angelic-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+angelic-config.workspace = true
+angelic-modules.workspace = true
+angelic-profiles.workspace = true
+angelic-performance.workspace = true

@@ -1,0 +1,40 @@
+ANGELIC — Minecraft Bedrock Client & Launcher
+Copyright (c) 2026 ANGELIC Contributors
+
+This project is a derivative work based on LiteLDev/LeviLauncher-Android
+(commit b2be0e4), licensed under the Apache License, Version 2.0.
+Original project: https://github.com/LiteLDev/LeviLauncher-Android
+Copyright (c) LeviMC and contributors.
+
+Changes made in ANGELIC:
+- Rebranded application identity, launcher icon, splash opening animation, and UI
+  to the ANGELIC Heavenly Dark Glass design system.
+- Introduced a modular Rust core workspace (`rust/`) integrated via JNI
+  (`libangelic_core.so`) for configuration, module registry, profiles, event bus,
+  and real device/session performance diagnostics.
+- Decoupled optional Discord Social SDK AAR and made Firebase plugins optional
+  for offline-first open-source builds.
+- Removed upstream debug CurseForge API key file (`curseforge-debug-apikey.bin`).
+- Added ANGELIC Custom Crosshair, Watermark, Notification Toast controls, HUD Editor,
+  Profile Manager, and expanded documentation/CI workflows.
+- Preserved internal JNI-bound package names (`org.levimc.launcher.core.mods.inbuilt.nativemod.*`,
+  `org.levimc.launcher.preloader.*`, `com.mojang.minecraftpe.*`) for compatibility
+  with bundled native libraries.
+
+Third-party components and licenses retained in this distribution:
+- :pojav_controls — GNU Lesser General Public License v3.0 or later
+  (see pojav_controls/LICENSE and pojav_controls/NOTICE)
+- worldtools (GlacieTeam NBT & BinaryStream) — MPL-2.0
+  (complete source bundled in app/src/main/assets/worldtools/mpl-source.zip)
+- worldtools (LevelDB, Snappy, Zstd) — BSD-3-Clause
+  (see app/src/main/assets/worldtools/)
+- libHttpClient — MIT License (Microsoft Corporation)
+  (see app/src/main/cpp/libHttpClient/LICENSE.md and ThirdPartyNotices.txt)
+- levimc-kit pixel sprites — MIT License (LeviMC)
+  (see app/src/main/assets/licenses/NOTICE-levimc-kit.txt)
+- WindUIBE color preset inspiration — MIT License (RealBatu20)
+  (see app/src/main/assets/licenses/WindUIBE.txt)
+
+Minecraft is a trademark of Mojang Synergies AB / Microsoft Corporation.
+ANGELIC is not an official Minecraft product and is not approved by or
+associated with Mojang or Microsoft.
