@@ -47,7 +47,7 @@ jobs:
         run: cargo test --workspace --manifest-path rust/Cargo.toml
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
         with:
           packages: platform-tools build-tools;35.0.0 platforms;android-36 cmake;3.22.1
 
