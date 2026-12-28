@@ -74,7 +74,10 @@ public class LogcatOverlayManager {
         Activity activity = currentActivity.get();
         boolean enabled = FeatureSettings.getInstance().isLogcatOverlayEnabled();
         boolean show = resumed && activity != null && !activity.isFinishing() && !activity.isDestroyed()
-                && !(activity instanceof SplashActivity) && !(activity instanceof MinecraftLoadingActivity)
+                && !(activity instanceof SplashActivity)
+                && !(activity instanceof com.angelic.client.AngelicSplashActivity)
+                && !(activity instanceof com.angelic.client.AngelicEmergencyCrashActivity)
+                && !(activity instanceof MinecraftLoadingActivity)
                 && !gameHudHidden && enabled;
         if (!show) {
             if (overlay != null) {

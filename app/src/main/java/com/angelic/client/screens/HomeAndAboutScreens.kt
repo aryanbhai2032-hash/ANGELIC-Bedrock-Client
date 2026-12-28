@@ -359,7 +359,8 @@ fun AboutScreen(
     device: DeviceAndGameStatus,
     onCheckUpdates: () -> Unit,
     onExportConfig: () -> Unit,
-    onRestoreBackup: () -> Unit
+    onRestoreBackup: () -> Unit,
+    onExportDiagnosticLog: () -> Unit
 ) {
     val p = LocalAngelicPalette.current
     Column(
@@ -401,9 +402,17 @@ fun AboutScreen(
                 Text("Maintenance & Diagnostics", color = p.textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     QuickActionButton("Check Updates", Icons.Rounded.SystemUpdate, onCheckUpdates, Modifier.weight(1f))
+                    QuickActionButton("Save Log", Icons.Rounded.BugReport, onExportDiagnosticLog, Modifier.weight(1f))
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     QuickActionButton("Export Config", Icons.Rounded.Upload, onExportConfig, Modifier.weight(1f))
                     QuickActionButton("Restore Backup", Icons.Rounded.Restore, onRestoreBackup, Modifier.weight(1f))
                 }
+                Text(
+                    "Crash & diagnostic logs save automatically to Downloads/ANGELIC_Logs/.",
+                    color = p.accentBright,
+                    fontSize = 11.sp
+                )
                 val perf = snapshot.performance
                 Text(
                     "Rust telemetry — Session: ${perf.sessionUptimeSecs}s  •  " +

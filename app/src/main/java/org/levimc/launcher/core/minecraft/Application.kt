@@ -13,21 +13,86 @@ import org.levimc.launcher.ui.dialogs.LogcatOverlayManager
 
 class LauncherApplication : Application() {
 
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        try {
+            com.angelic.core.AngelicCrashLogger.installEarly(this)
+        } catch (_: Throwable) {
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         context = applicationContext
-        FeatureSettings.init(applicationContext)
-        CrashReporter.init(this)
-        val processName = Application.getProcessName()
-        if (processName.endsWith(":crash")) return
+        com.angelic.core.AngelicCrashLogger.refreshContext(applicationContext)
+        com.angelic.core.AngelicCrashLogger.breadcrumb("LauncherApplication.onCreate start")
 
-        PackageService.init(this)
-        NewsNotificationHelper.initialize(this)
-        LogcatOverlayManager.init(this)
+        val processName = try {
+            Application.getProcessName()
+        } catch (_: Throwable) {
+            ""
+        }
+        if (processName.endsWith(":crash")) {
+            com.angelic.core.AngelicCrashLogger.breadcrumb("Crash process detected; skipping subsystem init")
+            return
+        }
 
-        preferences = PreferenceManager.getDefaultSharedPreferences(this)
-        com.angelic.core.AngelicBridge.ensureInitialized(this)
-        DiscordPresence.initialize(this)
+        try {
+            com.angelic.core.AngelicCrashLogger.breadcrumb("FeatureSettings.init")
+            FeatureSettings.init(applicationContext)
+        } catch (t: Throwable) {
+            com.angelic.core.AngelicCrashLogger.recordNonFatal(this, "FeatureSettings.init", t)
+        }
+
+        try {
+            com.angelic.core.AngelicCrashLogger.breadcrumb("CrashReporter.init")
+            CrashReporter.init(this)
+        } catch (t: Throwable) {
+            com.angelic.core.AngelicCrashLogger.recordNonFatal(this, "CrashReporter.init", t)
+        }
+
+        try {
+            com.angelic.core.AngelicCrashLogger.breadcrumb("PackageService.init")
+            PackageService.init(this)
+        } catch (t: Throwable) {
+            com.angelic.core.AngelicCrashLogger.recordNonFatal(this, "PackageService.init", t)
+        }
+
+        try {
+            com.angelic.core.AngelicCrashLogger.breadcrumb("NewsNotificationHelper.initialize")
+            NewsNotificationHelper.initialize(this)
+        } catch (t: Throwable) {
+            com.angelic.core.AngelicCrashLogger.recordNonFatal(this, "NewsNotificationHelper.initialize", t)
+        }
+
+        try {
+            com.angelic.core.AngelicCrashLogger.breadcrumb("LogcatOverlayManager.init")
+            LogcatOverlayManager.init(this)
+        } catch (t: Throwable) {
+            com.angelic.core.AngelicCrashLogger.recordNonFatal(this, "LogcatOverlayManager.init", t)
+        }
+
+        try {
+            preferences = PreferenceManager.getDefaultSharedPreferences(this)
+        } catch (t: Throwable) {
+            com.angelic.core.AngelicCrashLogger.recordNonFatal(this, "PreferenceManager.init", t)
+        }
+
+        try {
+            com.angelic.core.AngelicCrashLogger.breadcrumb("AngelicBridge.ensureInitialized")
+            com.angelic.core.AngelicBridge.ensureInitialized(this)
+        } catch (t: Throwable) {
+            com.angelic.core.AngelicCrashLogger.recordNonFatal(this, "AngelicBridge.ensureInitialized", t)
+        }
+
+        try {
+            com.angelic.core.AngelicCrashLogger.breadcrumb("DiscordPresence.initialize")
+            DiscordPresence.initialize(this)
+        } catch (t: Throwable) {
+            com.angelic.core.AngelicCrashLogger.recordNonFatal(this, "DiscordPresence.initialize", t)
+        }
+
+        com.angelic.core.AngelicCrashLogger.breadcrumb("LauncherApplication.onCreate complete")
     }
 
     companion object {

@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.1.1] - 2026-12-28
+
+### Fixed
+- Aligned `activity-ktx` (`1.12.2` → `1.10.1`) and `lifecycle` (`2.10.0` → `2.9.0`) with `composeBom` (`2025.05.00`) to prevent Compose UI/foundation runtime version skew crashes on launch.
+- Switched Rust release profile panic strategy from `abort` to `unwind` and wrapped all 5 JNI entrypoints in `std::panic::catch_unwind` to prevent native `SIGABRT` crashes.
+- Guarded `AngelicBridge` against all `Throwable` errors during native loading and JNI calls.
+- Replaced raw `enableEdgeToEdge()` calls in `AngelicSplashActivity` and `AngelicMainActivity` with guarded `WindowCompat.setDecorFitsSystemWindows(window, false)`.
+- Removed unused `FirebaseInitProvider` and `PlayGamesInitProvider` auto-init providers from the merged manifest so they do not run before `LauncherApplication.onCreate()`.
+- Moved `PreloaderSignatureRulesManager.refreshOnLauncherStart()` onto a background daemon thread guarded against failures.
+
+### Added
+- `AngelicCrashLogger`: early startup exception & breadcrumb logger installed in `LauncherApplication.attachBaseContext()` that automatically saves crash reports (`ANGELIC_crash_<timestamp>.txt`, `ANGELIC_latest_crash.txt`) and startup traces to `Downloads/ANGELIC_Logs/` (no runtime storage permission prompt on Android 10+), `Android/media/<pkg>/ANGELIC_Logs/`, `Android/data/<pkg>/files/ANGELIC_Logs/`, and internal app storage.
+- `AngelicEmergencyCrashActivity`: zero-dependency emergency crash viewer (`:crash` process, plain Android widgets with Copy, Share, and Classic UI fallback) wired to both `AngelicCrashLogger` and `CrashReporter` (`xCrash` Java/native/ANR callbacks).
+- `"Save Log"` diagnostic export button in `About` → `Maintenance & Diagnostics`.
+
+### Changed
+- Renamed published release APK download asset to `ANGELIC_V1.apk`.
+
 ## [0.1.0] - 2026-12-28
 
 ### Added

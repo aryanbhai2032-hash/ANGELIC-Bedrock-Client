@@ -9,7 +9,7 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
+import androidx.core.view.WindowCompat
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -70,87 +70,114 @@ class AngelicMainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        try {
+            AngelicCrashLogger.breadcrumb("AngelicMainActivity.onCreate start")
+            try {
+                WindowCompat.setDecorFitsSystemWindows(window, false)
+            } catch (_: Throwable) {
+            }
 
-        permissionLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            PermissionsHandler.getInstance().onActivityResult(result.resultCode, result.data)
-        }
-        PermissionsHandler.getInstance().setActivity(this, permissionLauncher)
-        minecraftLauncher = MinecraftLauncher(this)
+            permissionLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+                PermissionsHandler.getInstance().onActivityResult(result.resultCode, result.data)
+            }
+            PermissionsHandler.getInstance().setActivity(this, permissionLauncher)
+            minecraftLauncher = MinecraftLauncher(this)
 
-        val initial = AngelicBridge.ensureInitialized(applicationContext)
-        AngelicSync.syncSnapshotToLauncher(applicationContext, initial)
-        snapshotState.value = initial
-        deviceState.value = AngelicSync.readDeviceAndGameStatus(this)
+            AngelicCrashLogger.breadcrumb("AngelicMainActivity: AngelicBridge.ensureInitialized")
+            val initial = AngelicBridge.ensureInitialized(applicationContext)
+            try {
+                AngelicSync.syncSnapshotToLauncher(applicationContext, initial)
+            } catch (t: Throwable) {
+                AngelicCrashLogger.recordNonFatal(applicationContext, "AngelicSync.syncSnapshotToLauncher", t)
+            }
+            snapshotState.value = initial
+            deviceState.value = AngelicSync.readDeviceAndGameStatus(this)
 
-        setContent {
-            val snap by snapshotState
-            val dev = deviceState.value ?: AngelicSync.readDeviceAndGameStatus(this)
-            val toast by toastState
+            AngelicCrashLogger.breadcrumb("AngelicMainActivity: setContent")
+            setContent {
+                val snap by snapshotState
+                val dev = deviceState.value ?: AngelicSync.readDeviceAndGameStatus(this)
+                val toast by toastState
 
-            LaunchedEffect(toast) {
-                if (toast != null) {
-                    delay(2600)
-                    toastState.value = null
+                LaunchedEffect(toast) {
+                    if (toast != null) {
+                        delay(2600)
+                        toastState.value = null
+                    }
+                }
+
+                AngelicTheme(
+                    themeConfig = snap.config.theme,
+                    animationsEnabled = snap.config.performance.uiAnimationsEnabled,
+                    particlesEnabled = snap.config.performance.backgroundParticles,
+                    maxParticles = snap.config.performance.maxParticleCount
+                ) {
+                    AngelicShell(
+                        snapshot = snap,
+                        device = dev,
+                        toastMessage = toast,
+                        onLaunchMinecraft = { launchMinecraft() },
+                        onUpdateConfig = { cfg -> applyDispatch(AngelicBridge.saveConfig(cfg)) },
+                        onToggleModule = { id, on -> applyDispatch(AngelicBridge.toggleModule(id, on)) },
+                        onFavoriteModule = { id, fav -> applyDispatch(AngelicBridge.setModuleFavorite(id, fav)) },
+                        onSetModuleSetting = { id, key, type, value ->
+                            applyDispatch(AngelicBridge.setModuleSetting(id, key, type, value))
+                        },
+                        onResetModule = { id -> applyDispatch(AngelicBridge.resetModule(id)) },
+                        onSaveHud = { layout, name -> applyDispatch(AngelicBridge.saveHudLayout(layout, name)) },
+                        onResetHud = { applyDispatch(AngelicBridge.resetHudLayout()) },
+                        onCreateProfile = { name, desc -> applyDispatch(AngelicBridge.createProfile(name, desc)) },
+                        onRenameProfile = { id, name -> applyDispatch(AngelicBridge.renameProfile(id, name)) },
+                        onDuplicateProfile = { id -> applyDispatch(AngelicBridge.duplicateProfile(id)) },
+                        onDeleteProfile = { id -> applyDispatch(AngelicBridge.deleteProfile(id)) },
+                        onActivateProfile = { id -> applyDispatch(AngelicBridge.activateProfile(id)) },
+                        onSetDefaultProfile = { id -> applyDispatch(AngelicBridge.setDefaultProfile(id)) },
+                        onExportProfile = { id -> handleExport(AngelicBridge.exportProfile(id), "ANGELIC Profile JSON") },
+                        onImportProfile = { json -> applyDispatch(AngelicBridge.importProfile(json)) },
+                        onExportConfig = { handleExport(AngelicBridge.exportConfig(), "ANGELIC Config JSON") },
+                        onRestoreBackup = { applyDispatch(AngelicBridge.restoreBackup()) },
+                        onResetAll = { applyDispatch(AngelicBridge.resetAll()) },
+                        onExportDiagnosticLog = {
+                            val saved = AngelicCrashLogger.exportDiagnosticLogNow(applicationContext)
+                            showToast(
+                                if (saved != null) "Log saved: $saved"
+                                else "Failed to write diagnostic log"
+                            )
+                        },
+                        onOpenInstances = { startActivity(Intent(this, InstancesActivity::class.java)) },
+                        onOpenContent = { startActivity(Intent(this, ContentManagementActivity::class.java)) },
+                        onOpenAccounts = { startActivity(Intent(this, AccountsActivity::class.java)) },
+                        onOpenPackages = { startActivity(Intent(this, org.levimc.launcher.ui.packages.PackagesActivity::class.java)) },
+                        onOpenModsManager = { startActivity(Intent(this, ModsFullscreenActivity::class.java)) },
+                        onOpenClassicSettings = { startActivity(Intent(this, SettingsActivity::class.java)) },
+                        onOpenClassicLauncher = { startActivity(Intent(this, MainActivity::class.java)) },
+                        onCheckUpdates = {
+                            GithubReleaseUpdater(
+                                this,
+                                "aryanbhai2032-hash",
+                                "ANGELIC-Bedrock-Client",
+                                permissionLauncher
+                            ).checkUpdateOnLaunch()
+                            showToast("Checking GitHub releases for updates...")
+                        }
+                    )
                 }
             }
-
-            AngelicTheme(
-                themeConfig = snap.config.theme,
-                animationsEnabled = snap.config.performance.uiAnimationsEnabled,
-                particlesEnabled = snap.config.performance.backgroundParticles,
-                maxParticles = snap.config.performance.maxParticleCount
-            ) {
-                AngelicShell(
-                    snapshot = snap,
-                    device = dev,
-                    toastMessage = toast,
-                    onLaunchMinecraft = { launchMinecraft() },
-                    onUpdateConfig = { cfg -> applyDispatch(AngelicBridge.saveConfig(cfg)) },
-                    onToggleModule = { id, on -> applyDispatch(AngelicBridge.toggleModule(id, on)) },
-                    onFavoriteModule = { id, fav -> applyDispatch(AngelicBridge.setModuleFavorite(id, fav)) },
-                    onSetModuleSetting = { id, key, type, value ->
-                        applyDispatch(AngelicBridge.setModuleSetting(id, key, type, value))
-                    },
-                    onResetModule = { id -> applyDispatch(AngelicBridge.resetModule(id)) },
-                    onSaveHud = { layout, name -> applyDispatch(AngelicBridge.saveHudLayout(layout, name)) },
-                    onResetHud = { applyDispatch(AngelicBridge.resetHudLayout()) },
-                    onCreateProfile = { name, desc -> applyDispatch(AngelicBridge.createProfile(name, desc)) },
-                    onRenameProfile = { id, name -> applyDispatch(AngelicBridge.renameProfile(id, name)) },
-                    onDuplicateProfile = { id -> applyDispatch(AngelicBridge.duplicateProfile(id)) },
-                    onDeleteProfile = { id -> applyDispatch(AngelicBridge.deleteProfile(id)) },
-                    onActivateProfile = { id -> applyDispatch(AngelicBridge.activateProfile(id)) },
-                    onSetDefaultProfile = { id -> applyDispatch(AngelicBridge.setDefaultProfile(id)) },
-                    onExportProfile = { id -> handleExport(AngelicBridge.exportProfile(id), "ANGELIC Profile JSON") },
-                    onImportProfile = { json -> applyDispatch(AngelicBridge.importProfile(json)) },
-                    onExportConfig = { handleExport(AngelicBridge.exportConfig(), "ANGELIC Config JSON") },
-                    onRestoreBackup = { applyDispatch(AngelicBridge.restoreBackup()) },
-                    onResetAll = { applyDispatch(AngelicBridge.resetAll()) },
-                    onOpenInstances = { startActivity(Intent(this, InstancesActivity::class.java)) },
-                    onOpenContent = { startActivity(Intent(this, ContentManagementActivity::class.java)) },
-                    onOpenAccounts = { startActivity(Intent(this, AccountsActivity::class.java)) },
-                    onOpenPackages = { startActivity(Intent(this, org.levimc.launcher.ui.packages.PackagesActivity::class.java)) },
-                    onOpenModsManager = { startActivity(Intent(this, ModsFullscreenActivity::class.java)) },
-                    onOpenClassicSettings = { startActivity(Intent(this, SettingsActivity::class.java)) },
-                    onOpenClassicLauncher = { startActivity(Intent(this, MainActivity::class.java)) },
-                    onCheckUpdates = {
-                        GithubReleaseUpdater(
-                            this,
-                            "aryanbhai2032-hash",
-                            "ANGELIC-Bedrock-Client",
-                            permissionLauncher
-                        ).checkUpdateOnLaunch()
-                        showToast("Checking GitHub releases for updates...")
-                    }
-                )
-            }
+            AngelicCrashLogger.breadcrumb("AngelicMainActivity.onCreate complete")
+        } catch (t: Throwable) {
+            AngelicCrashLogger.handleFatalAndShow(this, "AngelicMainActivity.onCreate", t)
+            finish()
         }
     }
 
     override fun onResume() {
         super.onResume()
-        deviceState.value = AngelicSync.readDeviceAndGameStatus(this)
-        AngelicBridge.getSnapshot()?.let { snapshotState.value = it }
+        try {
+            deviceState.value = AngelicSync.readDeviceAndGameStatus(this)
+            AngelicBridge.getSnapshot()?.let { snapshotState.value = it }
+        } catch (t: Throwable) {
+            AngelicCrashLogger.recordNonFatal(applicationContext, "AngelicMainActivity.onResume", t)
+        }
     }
 
     private fun applyDispatch(result: DispatchResult) {
@@ -243,6 +270,7 @@ private fun AngelicShell(
     onExportConfig: () -> Unit,
     onRestoreBackup: () -> Unit,
     onResetAll: () -> Unit,
+    onExportDiagnosticLog: () -> Unit,
     onOpenInstances: () -> Unit,
     onOpenContent: () -> Unit,
     onOpenAccounts: () -> Unit,
@@ -396,6 +424,7 @@ private fun AngelicShell(
                         onExportConfig = onExportConfig,
                         onRestoreBackup = onRestoreBackup,
                         onResetAll = onResetAll,
+                        onExportDiagnosticLog = onExportDiagnosticLog,
                         onOpenInstances = onOpenInstances,
                         onOpenContent = onOpenContent,
                         onOpenAccounts = onOpenAccounts,
@@ -442,6 +471,7 @@ private fun AngelicShell(
                         onExportConfig = onExportConfig,
                         onRestoreBackup = onRestoreBackup,
                         onResetAll = onResetAll,
+                        onExportDiagnosticLog = onExportDiagnosticLog,
                         onOpenInstances = onOpenInstances,
                         onOpenContent = onOpenContent,
                         onOpenAccounts = onOpenAccounts,
@@ -536,6 +566,7 @@ private fun ScreenHost(
     onExportConfig: () -> Unit,
     onRestoreBackup: () -> Unit,
     onResetAll: () -> Unit,
+    onExportDiagnosticLog: () -> Unit,
     onOpenInstances: () -> Unit,
     onOpenContent: () -> Unit,
     onOpenAccounts: () -> Unit,
@@ -606,7 +637,8 @@ private fun ScreenHost(
                 device = device,
                 onCheckUpdates = onCheckUpdates,
                 onExportConfig = onExportConfig,
-                onRestoreBackup = onRestoreBackup
+                onRestoreBackup = onRestoreBackup,
+                onExportDiagnosticLog = onExportDiagnosticLog
             )
         }
     }

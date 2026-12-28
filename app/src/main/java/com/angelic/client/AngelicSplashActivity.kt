@@ -5,7 +5,7 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
+import androidx.core.view.WindowCompat
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.angelic.client.theme.FeatherParticleField
 import com.angelic.core.AngelicBridge
+import com.angelic.core.AngelicCrashLogger
 import kotlinx.coroutines.delay
 import org.levimc.launcher.BuildConfig
 import org.levimc.launcher.R
@@ -51,44 +52,74 @@ class AngelicSplashActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        try {
+            AngelicCrashLogger.breadcrumb("AngelicSplashActivity.onCreate start")
+            try {
+                WindowCompat.setDecorFitsSystemWindows(window, false)
+            } catch (_: Throwable) {
+            }
 
-        val app = applicationContext
-        Thread { LauncherStorage.ensureNoMedia(app) }.apply {
-            name = "angelic-storage-warmup"
-            start()
-        }
-        PreloaderSignatureRulesManager.refreshOnLauncherStart(app)
+            val app = applicationContext
+            Thread {
+                try {
+                    LauncherStorage.ensureNoMedia(app)
+                } catch (t: Throwable) {
+                    AngelicCrashLogger.recordNonFatal(app, "LauncherStorage.ensureNoMedia", t)
+                }
+                try {
+                    PreloaderSignatureRulesManager.refreshOnLauncherStart(app)
+                } catch (t: Throwable) {
+                    AngelicCrashLogger.recordNonFatal(app, "PreloaderSignatureRulesManager.refresh", t)
+                }
+            }.apply {
+                name = "angelic-storage-warmup"
+                isDaemon = true
+                start()
+            }
 
-        val snapshot = AngelicBridge.ensureInitialized(app)
-        val animateOpening = snapshot.config.general.openingAnimationEnabled &&
-            snapshot.config.performance.uiAnimationsEnabled
+            AngelicCrashLogger.breadcrumb("AngelicSplashActivity: AngelicBridge.ensureInitialized")
+            val snapshot = AngelicBridge.ensureInitialized(app)
+            val animateOpening = snapshot.config.general.openingAnimationEnabled &&
+                snapshot.config.performance.uiAnimationsEnabled
 
-        if (!animateOpening) {
-            openMain()
-            return
-        }
+            if (!animateOpening) {
+                AngelicCrashLogger.breadcrumb("AngelicSplashActivity: animation disabled, opening main")
+                openMain()
+                return
+            }
 
-        val particlesOn = snapshot.config.performance.backgroundParticles
-        val maxParticles = snapshot.config.performance.maxParticleCount.coerceIn(10, 32)
+            val particlesOn = snapshot.config.performance.backgroundParticles
+            val maxParticles = snapshot.config.performance.maxParticleCount.coerceIn(10, 32)
 
-        setContent {
-            AngelicOpeningAnimation(
-                particlesEnabled = particlesOn,
-                maxParticles = maxParticles,
-                version = BuildConfig.VERSION_NAME,
-                onFinished = { openMain() }
-            )
+            AngelicCrashLogger.breadcrumb("AngelicSplashActivity: setContent")
+            setContent {
+                AngelicOpeningAnimation(
+                    particlesEnabled = particlesOn,
+                    maxParticles = maxParticles,
+                    version = BuildConfig.VERSION_NAME,
+                    onFinished = { openMain() }
+                )
+            }
+            AngelicCrashLogger.breadcrumb("AngelicSplashActivity.onCreate complete")
+        } catch (t: Throwable) {
+            AngelicCrashLogger.handleFatalAndShow(this, "AngelicSplashActivity.onCreate", t)
+            finish()
         }
     }
 
     private fun openMain() {
         if (navigated || isFinishing || isDestroyed) return
         navigated = true
-        startActivity(Intent(this, AngelicMainActivity::class.java))
-        finish()
-        @Suppress("DEPRECATION")
-        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+        try {
+            AngelicCrashLogger.breadcrumb("AngelicSplashActivity.openMain")
+            startActivity(Intent(this, AngelicMainActivity::class.java))
+            finish()
+            @Suppress("DEPRECATION")
+            overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+        } catch (t: Throwable) {
+            AngelicCrashLogger.handleFatalAndShow(this, "AngelicSplashActivity.openMain", t)
+            finish()
+        }
     }
 }
 

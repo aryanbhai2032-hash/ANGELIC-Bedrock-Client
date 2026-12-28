@@ -78,26 +78,31 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/ANGELIC_V1.apk
+          cp app/build/outputs/apk/release/app-release-unsigned.apk dist/ANGELIC_V1-unsigned-release.apk
+          ls -lh dist/
 
-      - name: Upload Debug APK
+      - name: Upload ANGELIC_V1.apk
         uses: actions/upload-artifact@v4
         with:
-          name: ANGELIC-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: ANGELIC_V1-apk
+          path: dist/ANGELIC_V1.apk
 
       - name: Upload Release APK (unsigned)
         uses: actions/upload-artifact@v4
         with:
-          name: ANGELIC-release-unsigned-apk
-          path: app/build/outputs/apk/release/*.apk
+          name: ANGELIC_V1-unsigned-release-apk
+          path: dist/ANGELIC_V1-unsigned-release.apk
 
       - name: Create GitHub Release on tag
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
+          name: ANGELIC ${{ github.ref_name }}
           files: |
-            app/build/outputs/apk/debug/*.apk
-            app/build/outputs/apk/release/*.apk
+            dist/ANGELIC_V1.apk
+            dist/ANGELIC_V1-unsigned-release.apk
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

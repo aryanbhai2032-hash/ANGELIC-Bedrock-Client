@@ -41,31 +41,42 @@ object AngelicBridge {
 
     @Synchronized
     fun ensureInitialized(context: Context): EngineSnapshot {
+        val appCtx = context.applicationContext ?: context
         if (!libraryLoaded) {
             try {
+                AngelicCrashLogger.breadcrumb("AngelicBridge: loading libangelic_core.so")
                 System.loadLibrary("angelic_core")
                 libraryLoaded = true
-            } catch (err: UnsatisfiedLinkError) {
-                lastError = "Rust core library unavailable: ${err.message}"
+                AngelicCrashLogger.breadcrumb("AngelicBridge: libangelic_core.so loaded")
+            } catch (err: Throwable) {
+                lastError = "Rust core library unavailable: ${err.javaClass.simpleName}: ${err.message}"
                 Log.e(TAG, lastError!!, err)
+                AngelicCrashLogger.recordNonFatal(appCtx, "AngelicBridge.loadLibrary", err)
                 return EngineSnapshot(notices = listOf(lastError!!))
             }
         }
-        val storageDir = File(context.applicationContext.filesDir, "angelic_core")
+        val storageDir = File(appCtx.filesDir, "angelic_core")
         if (!storageDir.exists()) storageDir.mkdirs()
 
         return try {
             val raw = if (!initialized) {
+                AngelicCrashLogger.breadcrumb("AngelicBridge: calling nativeInit")
                 val res = nativeInit(storageDir.absolutePath)
                 initialized = true
+                AngelicCrashLogger.breadcrumb("AngelicBridge: nativeInit ok")
                 res
             } else {
                 nativeGetSnapshot()
             }
-            gson.fromJson(raw, EngineSnapshot::class.java) ?: EngineSnapshot()
-        } catch (err: Exception) {
-            lastError = "Failed to initialize Rust engine: ${err.message}"
+            if (raw.isNullOrBlank()) {
+                EngineSnapshot(notices = listOf("Empty response from Rust core"))
+            } else {
+                gson.fromJson(raw, EngineSnapshot::class.java) ?: EngineSnapshot()
+            }
+        } catch (err: Throwable) {
+            lastError = "Failed to initialize Rust engine: ${err.javaClass.simpleName}: ${err.message}"
             Log.e(TAG, lastError!!, err)
+            AngelicCrashLogger.recordNonFatal(appCtx, "AngelicBridge.nativeInit", err)
             EngineSnapshot(notices = listOf(lastError!!))
         }
     }
@@ -75,8 +86,9 @@ object AngelicBridge {
     fun getSnapshot(): EngineSnapshot? {
         if (!isAvailable()) return null
         return try {
-            gson.fromJson(nativeGetSnapshot(), EngineSnapshot::class.java)
-        } catch (err: Exception) {
+            val raw = nativeGetSnapshot()
+            if (raw.isNullOrBlank()) null else gson.fromJson(raw, EngineSnapshot::class.java)
+        } catch (err: Throwable) {
             Log.e(TAG, "getSnapshot failed", err)
             null
         }
@@ -85,8 +97,9 @@ object AngelicBridge {
     fun getPerformance(): PerformanceSnapshot? {
         if (!isAvailable()) return null
         return try {
-            gson.fromJson(nativeGetPerformanceJson(), PerformanceSnapshot::class.java)
-        } catch (err: Exception) {
+            val raw = nativeGetPerformanceJson()
+            if (raw.isNullOrBlank()) null else gson.fromJson(raw, PerformanceSnapshot::class.java)
+        } catch (err: Throwable) {
             Log.e(TAG, "getPerformance failed", err)
             null
         }
@@ -99,9 +112,13 @@ object AngelicBridge {
         return try {
             val json = gson.toJson(action)
             val raw = nativeDispatch(json)
-            gson.fromJson(raw, DispatchResult::class.java)
-                ?: DispatchResult(ok = false, error = "Empty response from Rust core")
-        } catch (err: Exception) {
+            if (raw.isNullOrBlank()) {
+                DispatchResult(ok = false, error = "Empty response from Rust core")
+            } else {
+                gson.fromJson(raw, DispatchResult::class.java)
+                    ?: DispatchResult(ok = false, error = "Empty response from Rust core")
+            }
+        } catch (err: Throwable) {
             Log.e(TAG, "dispatch failed", err)
             DispatchResult(ok = false, error = err.message ?: "Unknown engine error")
         }

@@ -1,8 +1,28 @@
 {
   "schemaVersion": 1,
-  "headline": "ANGELIC v0.1.0",
-  "summary": "Initial ANGELIC release built on LiteLDev/LeviLauncher-Android with Heavenly Dark Glass UI and Rust core engine.",
+  "headline": "ANGELIC v0.1.1",
+  "summary": "Startup crash fixes, automatic mobile-storage crash logging in Downloads/ANGELIC_Logs/, and ANGELIC_V1.apk release packaging.",
   "sections": [
+    {
+      "title": "v0.1.1 - Stability & Crash Logging",
+      "items": [
+        {
+          "text": "Aligned Compose, Activity, and Lifecycle dependency versions to fix immediate startup crashes."
+        },
+        {
+          "text": "Added panic-safe Rust JNI guards and hardened LauncherApplication, splash, and main activity initialization."
+        },
+        {
+          "text": "Added AngelicCrashLogger to automatically save crash reports and startup traces to Downloads/ANGELIC_Logs/."
+        },
+        {
+          "text": "Added zero-dependency emergency crash viewer with Copy, Share, and Classic UI fallback plus manual Save Log in About."
+        },
+        {
+          "text": "Removed unused Firebase and Play Games auto-init providers from startup and renamed downloadable APK to ANGELIC_V1.apk."
+        }
+      ]
+    },
     {
       "title": "v0.1.0 - Initial Release",
       "items": [

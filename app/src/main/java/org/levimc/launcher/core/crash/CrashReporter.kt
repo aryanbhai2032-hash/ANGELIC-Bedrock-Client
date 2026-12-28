@@ -80,9 +80,19 @@ object CrashReporter {
         return ICrashCallback { logPath, emergency ->
             handlingCrash = true
             val summary = buildCrashSummary(crashType, emergency)
+            val savedPath = try {
+                com.angelic.core.AngelicCrashLogger.exportNativeOrXCrashLog(
+                    appContext,
+                    crashType,
+                    logPath,
+                    emergency
+                )
+            } catch (_: Throwable) {
+                logPath
+            }
             recordXCrashToCrashlytics(crashType, logPath, emergency, summary)
             sendUnsentReports()
-            launchCrashActivity(appContext, crashType, logPath, emergency, summary)
+            launchCrashActivity(appContext, crashType, logPath, emergency, summary, savedPath)
         }
     }
 
@@ -91,8 +101,40 @@ object CrashReporter {
         crashType: String,
         logPath: String?,
         emergency: String?,
-        summary: String
+        summary: String,
+        savedPath: String?
     ) {
+        try {
+            val reportText = buildString {
+                appendLine("Crash Type: $crashType")
+                appendLine("Summary: $summary")
+                if (!savedPath.isNullOrBlank()) appendLine("Saved Log: $savedPath")
+                if (!emergency.isNullOrBlank()) {
+                    appendLine()
+                    appendLine("--- EMERGENCY ---")
+                    appendLine(emergency)
+                }
+                if (!logPath.isNullOrBlank()) {
+                    val f = File(logPath)
+                    if (f.exists() && f.isFile) {
+                        appendLine()
+                        appendLine("--- XCRASH FILE ($logPath) ---")
+                        val txt = f.readText()
+                        appendLine(if (txt.length > 40_000) txt.take(40_000) + "\n...[truncated]..." else txt)
+                    }
+                }
+            }
+            com.angelic.core.AngelicCrashLogger.launchEmergencyScreen(
+                context = context,
+                crashType = "XCRASH_$crashType",
+                summary = summary,
+                reportText = reportText,
+                savedPath = savedPath ?: logPath
+            )
+            return
+        } catch (error: Throwable) {
+            recordHandlerError(error)
+        }
         try {
             val intent = Intent(context, CrashActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)

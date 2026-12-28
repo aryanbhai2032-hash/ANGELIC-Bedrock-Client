@@ -88,7 +88,7 @@ cp rust/target/aarch64-linux-android/release/libangelic_core.so app/src/main/jni
 - Features requiring unrestricted game-memory access (e.g., Fullbright, Coordinates, Armor/Potion HUD) are explicitly marked **Pack / Script Required** unless a compatible Resource Pack, Behavior Pack, or Script API add-on is used.
 - Prebuilt native hooks in `libinbuiltmods.so` (`Zoom`, `Snaplook`, `FpsUnlocker`, `HotbarSlot`, `AutoSprint`, `Gyro`) are version-sensitive to Minecraft updates.
 - Discord Rich Presence is cleanly disabled unless `discord_partner_sdk.aar` and a numeric `discord.application_id` are provided at build time.
-- Firebase Analytics/Crashlytics/Messaging are optional and disabled unless `app/google-services.json` is provided. Local `xCrash` crash reporting remains active offline.
+- Firebase Analytics/Crashlytics/Messaging are optional and disabled unless `app/google-services.json` is provided. Automatic local crash & startup logging (`AngelicCrashLogger` + `xCrash`) saves reports to `Downloads/ANGELIC_Logs/` without requiring storage permissions on Android 10+.
 - Cheats, hitboxes, packet manipulation, and anti-cheat bypasses are intentionally excluded.
 
 ---
