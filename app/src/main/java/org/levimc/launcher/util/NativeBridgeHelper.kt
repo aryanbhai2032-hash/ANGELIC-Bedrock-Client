@@ -18,6 +18,11 @@ object NativeBridgeHelper {
     private var gxcoreLoaded = false
 
     @JvmStatic
+    @Volatile
+    var lastLoadError: String? = null
+        private set
+
+    @JvmStatic
     fun getAppContext(): Context {
         return LauncherApplication.context
     }
@@ -33,9 +38,19 @@ object NativeBridgeHelper {
             } else {
                 try {
                     System.loadLibrary("gxcore")
+                    lastLoadError = null
                     gxcoreLoaded = true
                     true
-                } catch (_: Throwable) {
+                } catch (err: Throwable) {
+                    lastLoadError = "${err.javaClass.simpleName}: ${err.message}"
+                    try {
+                        com.angelic.core.AngelicCrashLogger.recordNonFatal(
+                            LauncherApplication.context,
+                            "NativeBridgeHelper.loadGxCore",
+                            err
+                        )
+                    } catch (_: Throwable) {
+                    }
                     false
                 }
             }

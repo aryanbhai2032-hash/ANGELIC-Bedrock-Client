@@ -100,7 +100,10 @@ android {
         }
         externalNativeBuild {
             cmake {
-                arguments "-DANDROID_STL=c++_shared"
+                arguments "-DANDROID_STL=c++_shared",
+                        file('libs/discord_partner_sdk.aar').exists()
+                                ? "-DANGELIC_BUILD_DISCORD_STUB=OFF"
+                                : "-DANGELIC_BUILD_DISCORD_STUB=ON"
             }
         }
     }

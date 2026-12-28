@@ -94,7 +94,7 @@ public final class InstanceShortcutManager {
 
     private static ShortcutInfo buildShortcut(Context context, GameVersion version, String name, String iconUri) {
         String label = sanitizeLabel(name, version);
-        Intent intent = new Intent(context, MainActivity.class)
+        Intent intent = new Intent(context, com.angelic.client.AngelicMainActivity.class)
                 .setAction(ACTION_LAUNCH_INSTANCE)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
 

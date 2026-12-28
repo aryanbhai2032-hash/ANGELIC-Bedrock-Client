@@ -590,7 +590,7 @@ private fun ScreenHost(
                 onOpenContent = onOpenContent,
                 onOpenAccounts = onOpenAccounts,
                 onOpenPackages = onOpenPackages,
-                onOpenClassicLauncher = onOpenClassicLauncher,
+                onOpenModsManager = onOpenModsManager,
                 onCheckUpdates = onCheckUpdates
             )
             "modules" -> ModulesScreen(
@@ -605,7 +605,8 @@ private fun ScreenHost(
             "hud" -> HudEditorScreen(
                 snapshot = snapshot,
                 onSaveLayout = onSaveHud,
-                onResetLayout = onResetHud
+                onResetLayout = onResetHud,
+                onLaunchMinecraft = onLaunchMinecraft
             )
             "profiles" -> ProfilesScreen(
                 snapshot = snapshot,

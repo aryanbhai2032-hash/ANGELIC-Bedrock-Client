@@ -1349,10 +1349,10 @@ public class SettingsActivity extends BaseActivity {
 
     private void setupAboutSection() {
         findViewById(R.id.settings_btn_github).setOnClickListener(v ->
-                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/LiteLDev/LeviLauncher-Android"))));
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/aryanbhai2032-hash/ANGELIC-Bedrock-Client"))));
 
         findViewById(R.id.settings_btn_discord).setOnClickListener(v ->
-                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://discord.gg/jsnzw4ueAt"))));
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/aryanbhai2032-hash/ANGELIC-Bedrock-Client/releases"))));
     }
 
     private void handleUpdateButtonClick() {
@@ -1369,7 +1369,7 @@ public class SettingsActivity extends BaseActivity {
             updateButtonTapCount = 0;
             triggerEasterEgg();
         } else {
-            new GithubReleaseUpdater(this, "LiteLDev", "LeviLauncher-Android", permissionResultLauncher).checkUpdate();
+            new GithubReleaseUpdater(this, "aryanbhai2032-hash", "ANGELIC-Bedrock-Client", permissionResultLauncher).checkUpdate();
         }
     }
 

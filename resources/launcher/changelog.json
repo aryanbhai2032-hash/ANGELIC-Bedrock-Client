@@ -1,8 +1,25 @@
 {
   "schemaVersion": 1,
-  "headline": "ANGELIC v0.1.1",
-  "summary": "Startup crash fixes, automatic mobile-storage crash logging in Downloads/ANGELIC_Logs/, and ANGELIC_V1.apk release packaging.",
+  "headline": "ANGELIC v0.1.2",
+  "summary": "Fixed Minecraft 1.26.71.1 launch preparation, locked landscape mode, removed LeviLauncher UI/update redirects, and added Flarial-style in-world HUD editing.",
   "sections": [
+    {
+      "title": "v0.1.2 - Landscape, MC 1.26.71+ & In-World HUD",
+      "items": [
+        {
+          "text": "Added 16 KB-aligned libdiscord_partner_sdk.so ABI stub so libgxcore.so loads and launches Minecraft 1.26.71.1."
+        },
+        {
+          "text": "Locked ANGELIC splash, main, and emergency crash screens to landscape mode."
+        },
+        {
+          "text": "Removed legacy LeviLauncher License Agreement, update popup, redirects, and leaf icons; pointed updater to ANGELIC-Bedrock-Client (ANGELIC_V1.apk)."
+        },
+        {
+          "text": "Replaced off-screen HUD preview with live Flarial-style in-world HUD Editor (EDIT HUD pill & Mod Menu -> HUD Editor)."
+        }
+      ]
+    },
     {
       "title": "v0.1.1 - Stability & Crash Logging",
       "items": [

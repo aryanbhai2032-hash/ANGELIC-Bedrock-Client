@@ -81,8 +81,10 @@
             android:exported="false"
             android:launchMode="singleTask"
             android:process=":crash"
+            android:screenOrientation="sensorLandscape"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
-            android:configChanges="orientation|screenSize|keyboardHidden" />
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            tools:ignore="DiscouragedApi" />
 
         <meta-data
             android:name="com.google.android.gms.games.APP_ID"
@@ -91,7 +93,7 @@
         <activity
             android:name="com.angelic.client.AngelicSplashActivity"
             android:exported="true"
-            android:screenOrientation="fullUser"
+            android:screenOrientation="sensorLandscape"
             android:theme="@style/Base.Theme.FullScreen"
             android:configChanges="fontScale|density|smallestScreenSize|screenSize|uiMode|screenLayout|orientation|navigation|keyboardHidden|keyboard|touchscreen|locale|mnc|mcc"
             tools:ignore="DiscouragedApi">
@@ -104,7 +106,7 @@
         <activity
             android:name="com.angelic.client.AngelicMainActivity"
             android:exported="true"
-            android:screenOrientation="fullUser"
+            android:screenOrientation="sensorLandscape"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Base.Theme.FullScreen"
             android:configChanges="fontScale|density|smallestScreenSize|screenSize|uiMode|screenLayout|orientation|navigation|keyboardHidden|keyboard|touchscreen|locale|mnc|mcc"

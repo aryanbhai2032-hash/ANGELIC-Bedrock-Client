@@ -1,5 +1,6 @@
 package com.angelic.client.overlay
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.graphics.*
@@ -9,8 +10,10 @@ import android.os.Looper
 import android.util.DisplayMetrics
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -20,23 +23,36 @@ import org.levimc.launcher.R
 import java.util.Locale
 
 /**
- * Pure Android overlay elements rendered inside MinecraftActivity by ANGELIC:
- * - Watermark crest
- * - Custom Crosshair (cross / dot / halo / diamond)
- * - Session Timer
- * - Real RAM / Device Telemetry
+ * Pure Android overlay elements + Flarial-style in-world interactive HUD editor
+ * rendered directly over MinecraftActivity via TYPE_APPLICATION_PANEL.
  *
- * Uses TYPE_APPLICATION_PANEL attached to the game Activity (no SYSTEM_ALERT_WINDOW needed).
+ * - Normal play: Watermark, Custom Crosshair, Session Timer, RAM Telemetry
+ *   plus a compact low-opacity "EDIT HUD" pill (also triggered from ModMenu -> HUD Editor).
+ * - Edit mode: Live alignment grid, drag-and-drop touch repositioning directly over
+ *   the Minecraft world, scale/opacity/color/visibility toolbar, Reset, and Done
+ *   (persists directly to the Rust core via AngelicBridge.saveHudLayout).
  */
 class AngelicInGameOverlays(private val activity: Activity) {
 
     private val wm = activity.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private val handler = Handler(Looper.getMainLooper())
-    private val views = mutableListOf<View>()
+    private val liveViews = mutableListOf<View>()
+    private var editPillView: View? = null
+    private var editorOverlayView: View? = null
     private var sessionStartMs = System.currentTimeMillis()
     private var running = false
+    private var editMode = false
     private var sessionView: TextView? = null
     private var telemetryView: TextView? = null
+
+    private var currentLayouts = mutableListOf<HudElementLayout>()
+    private var selectedId: String = "angelic_watermark"
+    private var crosshairStyle: String = "cross"
+    private var crosshairSizeDp: Float = 12f
+    private var crosshairEnabled: Boolean = false
+    private var sessionEnabled: Boolean = false
+    private var telemetryEnabled: Boolean = false
+    private var watermarkAllowed: Boolean = true
 
     private val ticker = object : Runnable {
         override fun run() {
@@ -54,48 +70,497 @@ class AngelicInGameOverlays(private val activity: Activity) {
 
         running = true
         sessionStartMs = System.currentTimeMillis()
-        val metrics = DisplayMetrics()
-        @Suppress("DEPRECATION")
-        wm.defaultDisplay.getMetrics(metrics)
-        val screenW = metrics.widthPixels.coerceAtLeast(1)
-        val screenH = metrics.heightPixels.coerceAtLeast(1)
-
-        val layouts = cfg.hudLayout.associateBy { it.id }
-        val modEnabled = snapshot.modules.associate { it.definition.id to it.state.enabled }
-        val modSettings = snapshot.modules.associate { it.definition.id to it.state.settings }
-
-        // 1. Watermark
-        if (cfg.general.showWatermark && (modEnabled["angelic_watermark"] != false)) {
-            val el = layouts["angelic_watermark"] ?: HudElementLayout(id = "angelic_watermark", x = 0.03f, y = 0.04f)
-            addWatermark(el, screenW, screenH)
-        }
-
-        // 2. Custom Crosshair
-        if (modEnabled["custom_crosshair"] == true) {
-            val el = layouts["custom_crosshair"] ?: HudElementLayout(id = "custom_crosshair", x = 0.5f, y = 0.5f)
-            val s = modSettings["custom_crosshair"].orEmpty()
-            val style = (s["style"]?.value as? String) ?: "cross"
-            val sizeDp = (s["size"]?.value as? Number)?.toFloat() ?: 12f
-            val colorHex = (s["color"]?.value as? String) ?: el.colorHex
-            addCrosshair(style, sizeDp, colorHex, el.opacity)
-        }
-
-        // 3. Session Timer
-        if (modEnabled["session_stats"] == true) {
-            val el = layouts["session_stats"] ?: HudElementLayout(id = "session_stats", x = 0.78f, y = 0.04f)
-            sessionView = addTextPill(el, "00:00", screenW, screenH)
-        }
-
-        // 4. Device RAM Telemetry
-        if (modEnabled["device_telemetry"] == true) {
-            val el = layouts["device_telemetry"] ?: HudElementLayout(id = "device_telemetry", x = 0.78f, y = 0.14f)
-            telemetryView = addTextPill(el, "RAM —", screenW, screenH)
-        }
+        reloadFromSnapshot()
+        renderLiveOverlays()
+        attachEditPill()
 
         if (sessionView != null || telemetryView != null) {
             updateDynamicTexts()
             handler.postDelayed(ticker, 1000L)
         }
+    }
+
+    private fun reloadFromSnapshot() {
+        val snapshot = AngelicBridge.ensureInitialized(activity)
+        val cfg = snapshot.config
+        val modEnabled = snapshot.modules.associate { it.definition.id to it.state.enabled }
+        val modSettings = snapshot.modules.associate { it.definition.id to it.state.settings }
+        watermarkAllowed = cfg.general.showWatermark && (modEnabled["angelic_watermark"] != false)
+        crosshairEnabled = modEnabled["custom_crosshair"] == true
+        sessionEnabled = modEnabled["session_stats"] == true
+        telemetryEnabled = modEnabled["device_telemetry"] == true
+
+        val s = modSettings["custom_crosshair"].orEmpty()
+        crosshairStyle = (s["style"]?.value as? String) ?: "cross"
+        crosshairSizeDp = (s["size"]?.value as? Number)?.toFloat() ?: 12f
+
+        val base = cfg.hudLayout.toMutableList()
+        if (base.none { it.id == "angelic_watermark" }) {
+            base.add(HudElementLayout(id = "angelic_watermark", label = "ANGELIC Watermark", x = 0.03f, y = 0.04f))
+        }
+        if (base.none { it.id == "custom_crosshair" }) {
+            base.add(HudElementLayout(id = "custom_crosshair", label = "Custom Crosshair", x = 0.5f, y = 0.5f, enabled = crosshairEnabled))
+        }
+        if (base.none { it.id == "session_stats" }) {
+            base.add(HudElementLayout(id = "session_stats", label = "Session Timer", x = 0.80f, y = 0.04f, enabled = sessionEnabled))
+        }
+        if (base.none { it.id == "device_telemetry" }) {
+            base.add(HudElementLayout(id = "device_telemetry", label = "Device RAM Telemetry", x = 0.80f, y = 0.14f, enabled = telemetryEnabled))
+        }
+        currentLayouts = base
+        if (currentLayouts.none { it.id == selectedId }) {
+            selectedId = currentLayouts.firstOrNull()?.id ?: "angelic_watermark"
+        }
+    }
+
+    private fun screenSize(): Pair<Int, Int> {
+        val metrics = DisplayMetrics()
+        @Suppress("DEPRECATION")
+        wm.defaultDisplay.getMetrics(metrics)
+        return metrics.widthPixels.coerceAtLeast(1) to metrics.heightPixels.coerceAtLeast(1)
+    }
+
+    private fun renderLiveOverlays() {
+        clearLiveViews()
+        if (editMode || activity.isFinishing || activity.isDestroyed) return
+
+        val (screenW, screenH) = screenSize()
+        val byId = currentLayouts.associateBy { it.id }
+
+        // 1. Watermark
+        val wmEl = byId["angelic_watermark"]
+        if (watermarkAllowed && (wmEl?.enabled != false)) {
+            val el = wmEl ?: HudElementLayout(id = "angelic_watermark", x = 0.03f, y = 0.04f)
+            addWatermark(el, screenW, screenH)
+        }
+
+        // 2. Custom Crosshair
+        val chEl = byId["custom_crosshair"]
+        if (crosshairEnabled && (chEl?.enabled != false)) {
+            val el = chEl ?: HudElementLayout(id = "custom_crosshair", x = 0.5f, y = 0.5f)
+            addCrosshair(crosshairStyle, crosshairSizeDp * el.scale, el.colorHex, el.opacity)
+        }
+
+        // 3. Session Timer
+        val sessEl = byId["session_stats"]
+        if (sessionEnabled && (sessEl?.enabled != false)) {
+            val el = sessEl ?: HudElementLayout(id = "session_stats", x = 0.80f, y = 0.04f)
+            sessionView = addTextPill(el, "00:00", screenW, screenH)
+        }
+
+        // 4. Device RAM Telemetry
+        val ramEl = byId["device_telemetry"]
+        if (telemetryEnabled && (ramEl?.enabled != false)) {
+            val el = ramEl ?: HudElementLayout(id = "device_telemetry", x = 0.80f, y = 0.14f)
+            telemetryView = addTextPill(el, "RAM —", screenW, screenH)
+        }
+
+        updateDynamicTexts()
+    }
+
+    private fun attachEditPill() {
+        removeViewSafe(editPillView)
+        editPillView = null
+        if (editMode || activity.isFinishing || activity.isDestroyed) return
+
+        val pill = TextView(activity).apply {
+            text = "✦ EDIT HUD"
+            textSize = 10.5f
+            alpha = 0.62f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            setTextColor(0xFFE9D5FF.toInt())
+            letterSpacing = 0.06f
+            setPadding(dp(11f), dp(5f), dp(11f), dp(5f))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(16f).toFloat()
+                setColor(0xAA0B0F1E.toInt())
+                setStroke(dp(1f), 0x88C4B5FD.toInt())
+            }
+            setOnClickListener { setEditMode(true) }
+        }
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_PANEL,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            y = dp(8f)
+            token = activity.window.decorView.windowToken
+        }
+        try {
+            wm.addView(pill, params)
+            editPillView = pill
+        } catch (_: Throwable) {
+        }
+    }
+
+    fun setEditMode(active: Boolean) {
+        activity.runOnUiThread {
+            if (!running || activity.isFinishing || activity.isDestroyed) return@runOnUiThread
+            if (editMode == active) return@runOnUiThread
+            editMode = active
+            if (active) {
+                reloadFromSnapshot()
+                clearLiveViews()
+                removeViewSafe(editPillView)
+                editPillView = null
+                showInteractiveEditor()
+            } else {
+                removeViewSafe(editorOverlayView)
+                editorOverlayView = null
+                renderLiveOverlays()
+                attachEditPill()
+            }
+        }
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun showInteractiveEditor() {
+        removeViewSafe(editorOverlayView)
+        val (screenW, screenH) = screenSize()
+
+        val root = FrameLayout(activity).apply {
+            setBackgroundColor(0x4404060E)
+        }
+
+        // Subtle alignment grid over live Minecraft world
+        val grid = object : View(activity) {
+            private val p = Paint().apply {
+                color = 0x26C4B5FD
+                strokeWidth = 1f
+            }
+            private val centerP = Paint().apply {
+                color = 0x44C4B5FD
+                strokeWidth = 1.6f
+            }
+            override fun onDraw(c: Canvas) {
+                val step = dp(48f).toFloat()
+                var x = step
+                while (x < width) {
+                    c.drawLine(x, 0f, x, height.toFloat(), p)
+                    x += step
+                }
+                var y = step
+                while (y < height) {
+                    c.drawLine(0f, y, width.toFloat(), y, p)
+                    y += step
+                }
+                c.drawLine(width / 2f, 0f, width / 2f, height.toFloat(), centerP)
+                c.drawLine(0f, height / 2f, width.toFloat(), height / 2f, centerP)
+            }
+        }
+        root.addView(grid, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+
+        val editableIds = listOf("angelic_watermark", "session_stats", "device_telemetry", "custom_crosshair")
+        val editableItems = currentLayouts.filter { it.id in editableIds }
+        val nodeViews = mutableMapOf<String, View>()
+
+        lateinit var refreshToolbar: () -> Unit
+        lateinit var refreshSelectionBorders: () -> Unit
+
+        val toolbar = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            val pad = dp(10f)
+            setPadding(dp(14f), pad, dp(14f), pad)
+            background = GradientDrawable().apply {
+                cornerRadius = dp(18f).toFloat()
+                setColor(0xE80D1120.toInt())
+                setStroke(dp(1.2f), 0xAAC4B5FD.toInt())
+            }
+        }
+
+        val topRow = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val titleView = TextView(activity).apply {
+            setTextColor(0xFFF8FAFF.toInt())
+            textSize = 12.5f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        topRow.addView(titleView, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+
+        fun smallChip(label: String, bg: Int, stroke: Int, textColor: Int, onClick: () -> Unit): TextView {
+            return TextView(activity).apply {
+                text = label
+                textSize = 11f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                setTextColor(textColor)
+                setPadding(dp(10f), dp(5f), dp(10f), dp(5f))
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(12f).toFloat()
+                    setColor(bg)
+                    setStroke(dp(1f), stroke)
+                }
+                setOnClickListener { onClick() }
+            }
+        }
+
+        val toggleBtn = smallChip("ON", 0xFF282E46.toInt(), 0x88C4B5FD.toInt(), 0xFFF8FAFF.toInt()) {
+            mutateSelected { it.copy(enabled = !it.enabled) }
+            refreshToolbar()
+            refreshSelectionBorders()
+        }
+        topRow.addView(toggleBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(6f) })
+
+        val resetBtn = smallChip("Reset", 0xFF1A2036.toInt(), 0x55C9D3EB.toInt(), 0xFFC4B5FD.toInt()) {
+            AngelicBridge.resetHudLayout()
+            reloadFromSnapshot()
+            showInteractiveEditor()
+        }
+        topRow.addView(resetBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(6f) })
+
+        val doneBtn = smallChip("Done", 0xFFA78BFA.toInt(), 0xFFE9D5FF.toInt(), 0xFF0A0B14.toInt()) {
+            AngelicBridge.saveHudLayout(currentLayouts, null)
+            setEditMode(false)
+        }
+        topRow.addView(doneBtn)
+        toolbar.addView(topRow)
+
+        val controlsRow = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(8f), 0, 0)
+        }
+
+        val scaleLabel = TextView(activity).apply {
+            setTextColor(0xFFAEB7D0.toInt())
+            textSize = 11f
+        }
+        val scaleMinus = smallChip("−", 0xFF1A2036.toInt(), 0x55C9D3EB.toInt(), 0xFFF8FAFF.toInt()) {
+            mutateSelected { it.copy(scale = (it.scale - 0.1f).coerceIn(0.6f, 2.0f)) }
+            refreshToolbar()
+            refreshSelectionBorders()
+        }
+        val scalePlus = smallChip("+", 0xFF1A2036.toInt(), 0x55C9D3EB.toInt(), 0xFFF8FAFF.toInt()) {
+            mutateSelected { it.copy(scale = (it.scale + 0.1f).coerceIn(0.6f, 2.0f)) }
+            refreshToolbar()
+            refreshSelectionBorders()
+        }
+        controlsRow.addView(scaleMinus)
+        controlsRow.addView(scaleLabel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            marginStart = dp(6f); marginEnd = dp(6f)
+        })
+        controlsRow.addView(scalePlus, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            marginEnd = dp(12f)
+        })
+
+        val opLabel = TextView(activity).apply {
+            setTextColor(0xFFAEB7D0.toInt())
+            textSize = 11f
+        }
+        val opMinus = smallChip("−", 0xFF1A2036.toInt(), 0x55C9D3EB.toInt(), 0xFFF8FAFF.toInt()) {
+            mutateSelected { it.copy(opacity = (it.opacity - 0.1f).coerceIn(0.2f, 1.0f)) }
+            refreshToolbar()
+            refreshSelectionBorders()
+        }
+        val opPlus = smallChip("+", 0xFF1A2036.toInt(), 0x55C9D3EB.toInt(), 0xFFF8FAFF.toInt()) {
+            mutateSelected { it.copy(opacity = (it.opacity + 0.1f).coerceIn(0.2f, 1.0f)) }
+            refreshToolbar()
+            refreshSelectionBorders()
+        }
+        controlsRow.addView(opMinus)
+        controlsRow.addView(opLabel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            marginStart = dp(6f); marginEnd = dp(6f)
+        })
+        controlsRow.addView(opPlus, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            marginEnd = dp(12f)
+        })
+
+        val swatches = listOf("#F8FAFF", "#E9D5FF", "#C4B5FD", "#6EE7B7", "#7DD3FC", "#FCD34D", "#FCA5A5")
+        val swatchViews = mutableListOf<Pair<String, View>>()
+        swatches.forEach { hex ->
+            val dot = View(activity).apply {
+                setOnClickListener {
+                    mutateSelected { it.copy(colorHex = hex) }
+                    refreshToolbar()
+                    refreshSelectionBorders()
+                }
+            }
+            swatchViews.add(hex to dot)
+            controlsRow.addView(dot, LinearLayout.LayoutParams(dp(20f), dp(20f)).apply { marginEnd = dp(6f) })
+        }
+        toolbar.addView(controlsRow)
+
+        editableItems.forEach { el ->
+            val preview = when (el.id) {
+                "angelic_watermark" -> buildWatermarkView(el)
+                "custom_crosshair" -> CustomCrosshairView(
+                    activity,
+                    style = crosshairStyle,
+                    radiusPx = dp(crosshairSizeDp * el.scale).toFloat(),
+                    colorInt = parseColorInt(el.colorHex, 0xFFE9D5FF.toInt())
+                )
+                "session_stats" -> buildTextPillView(el, "⏱ 00:00")
+                else -> buildTextPillView(el, "RAM 42%")
+            }
+            val lp = if (el.id == "custom_crosshair") {
+                val boxPx = dp((crosshairSizeDp * 2.8f * el.scale).coerceIn(34f, 120f))
+                FrameLayout.LayoutParams(boxPx, boxPx, Gravity.CENTER)
+            } else {
+                FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT).apply {
+                    leftMargin = (el.x * screenW).toInt().coerceIn(0, (screenW - dp(80f)).coerceAtLeast(0))
+                    topMargin = (el.y * screenH).toInt().coerceIn(0, (screenH - dp(40f)).coerceAtLeast(0))
+                }
+            }
+
+            var downRawX = 0f
+            var downRawY = 0f
+            var startMarginX = 0
+            var startMarginY = 0
+            preview.setOnTouchListener { v, event ->
+                selectedId = el.id
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        downRawX = event.rawX
+                        downRawY = event.rawY
+                        val p = v.layoutParams as FrameLayout.LayoutParams
+                        startMarginX = p.leftMargin
+                        startMarginY = p.topMargin
+                        refreshToolbar()
+                        refreshSelectionBorders()
+                        true
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        if (el.id != "custom_crosshair") {
+                            val p = v.layoutParams as FrameLayout.LayoutParams
+                            val nx = (startMarginX + (event.rawX - downRawX)).toInt()
+                                .coerceIn(0, (screenW - v.width.coerceAtLeast(dp(40f))).coerceAtLeast(0))
+                            val ny = (startMarginY + (event.rawY - downRawY)).toInt()
+                                .coerceIn(0, (screenH - v.height.coerceAtLeast(dp(24f))).coerceAtLeast(0))
+                            p.leftMargin = nx
+                            p.topMargin = ny
+                            v.layoutParams = p
+                            updateLayoutById(el.id) { cur ->
+                                cur.copy(
+                                    x = (nx.toFloat() / screenW.toFloat()).coerceIn(0f, 0.92f),
+                                    y = (ny.toFloat() / screenH.toFloat()).coerceIn(0f, 0.90f)
+                                )
+                            }
+                        }
+                        true
+                    }
+                    else -> true
+                }
+            }
+            nodeViews[el.id] = preview
+            root.addView(preview, lp)
+        }
+
+        val hint = TextView(activity).apply {
+            text = "IN-WORLD HUD EDITOR  •  Drag elements directly on screen"
+            textSize = 11f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            setTextColor(0xFFE9D5FF.toInt())
+            letterSpacing = 0.06f
+            setPadding(dp(14f), dp(6f), dp(14f), dp(6f))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(14f).toFloat()
+                setColor(0xCC0D1120.toInt())
+                setStroke(dp(1f), 0x88C4B5FD.toInt())
+            }
+        }
+        root.addView(hint, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.TOP or Gravity.CENTER_HORIZONTAL
+        ).apply { topMargin = dp(10f) })
+
+        root.addView(toolbar, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+        ).apply { bottomMargin = dp(14f) })
+
+        refreshSelectionBorders = {
+            currentLayouts.forEach { el ->
+                val v = nodeViews[el.id] ?: return@forEach
+                val sel = el.id == selectedId
+                v.alpha = if (el.enabled) el.opacity.coerceIn(0.2f, 1f) else 0.28f
+                val strokeColor = if (sel) 0xFFE9D5FF.toInt() else 0x55C9D3EB
+                val strokeWidth = if (sel) dp(2f) else dp(1f)
+                if (v is CustomCrosshairView) {
+                    v.updateStyle(dp(crosshairSizeDp * el.scale).toFloat(), parseColorInt(el.colorHex, 0xFFE9D5FF.toInt()))
+                    v.background = GradientDrawable().apply {
+                        cornerRadius = dp(12f).toFloat()
+                        setColor(if (sel) 0x227C5CFF else 0x00000000)
+                        setStroke(strokeWidth, strokeColor)
+                    }
+                } else {
+                    v.background = GradientDrawable().apply {
+                        cornerRadius = dp(10f).toFloat()
+                        setColor(parseColorInt(el.bgColorHex, 0xCC0D1120.toInt()))
+                        setStroke(strokeWidth, strokeColor)
+                    }
+                    if (v is TextView) {
+                        v.setTextColor(parseColorInt(el.colorHex, 0xFFF8FAFF.toInt()))
+                        v.setTextSize(TypedValue.COMPLEX_UNIT_SP, (el.textSizeSp * el.scale).coerceIn(9f, 24f))
+                    } else if (v is LinearLayout) {
+                        for (i in 0 until v.childCount) {
+                            val child = v.getChildAt(i)
+                            if (child is TextView) {
+                                child.setTextColor(parseColorInt(el.colorHex, 0xFFE9D5FF.toInt()))
+                                child.setTextSize(TypedValue.COMPLEX_UNIT_SP, (el.textSizeSp * el.scale).coerceIn(9f, 26f))
+                            } else if (child is ImageView) {
+                                child.layoutParams = LinearLayout.LayoutParams(dp(20f * el.scale), dp(16f * el.scale))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        refreshToolbar = {
+            val sel = currentLayouts.firstOrNull { it.id == selectedId }
+            titleView.text = sel?.label ?: "Select element"
+            toggleBtn.text = if (sel?.enabled == true) "ON" else "OFF"
+            toggleBtn.background = GradientDrawable().apply {
+                cornerRadius = dp(12f).toFloat()
+                setColor(if (sel?.enabled == true) 0xFF7C5CFF.toInt() else 0xFF282E46.toInt())
+                setStroke(dp(1f), 0x88C4B5FD.toInt())
+            }
+            scaleLabel.text = "Size ${"%.1f".format(Locale.US, sel?.scale ?: 1f)}x"
+            opLabel.text = "Alpha ${((sel?.opacity ?: 1f) * 100).toInt()}%"
+            swatchViews.forEach { (hex, dot) ->
+                val active = sel?.colorHex.equals(hex, ignoreCase = true)
+                dot.background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(parseColorInt(hex, Color.WHITE))
+                    setStroke(if (active) dp(2.2f) else dp(1f), if (active) Color.WHITE else 0x66C9D3EB)
+                }
+            }
+        }
+
+        refreshToolbar()
+        refreshSelectionBorders()
+
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_PANEL,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            token = activity.window.decorView.windowToken
+        }
+        try {
+            wm.addView(root, params)
+            editorOverlayView = root
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun updateLayoutById(id: String, transform: (HudElementLayout) -> HudElementLayout) {
+        currentLayouts = currentLayouts.map { if (it.id == id) transform(it) else it }.toMutableList()
+    }
+
+    private fun mutateSelected(transform: (HudElementLayout) -> HudElementLayout) {
+        updateLayoutById(selectedId, transform)
     }
 
     private fun updateDynamicTexts() {
@@ -117,14 +582,12 @@ class AngelicInGameOverlays(private val activity: Activity) {
         }
     }
 
-    private fun addWatermark(el: HudElementLayout, screenW: Int, screenH: Int) {
+    private fun buildWatermarkView(el: HudElementLayout): LinearLayout {
         val row = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             alpha = el.opacity.coerceIn(0.2f, 1f)
-            val padH = dp(10f)
-            val padV = dp(5f)
-            setPadding(padH, padV, padH, padV)
+            setPadding(dp(10f), dp(5f), dp(10f), dp(5f))
             background = GradientDrawable().apply {
                 cornerRadius = dp(12f).toFloat()
                 setColor(parseColorInt(el.bgColorHex, 0xCC0D1120.toInt()))
@@ -144,11 +607,11 @@ class AngelicInGameOverlays(private val activity: Activity) {
             letterSpacing = 0.08f
         }
         row.addView(label)
-        addPanel(row, (el.x * screenW).toInt(), (el.y * screenH).toInt(), Gravity.TOP or Gravity.START)
+        return row
     }
 
-    private fun addTextPill(el: HudElementLayout, initial: String, screenW: Int, screenH: Int): TextView {
-        val tv = TextView(activity).apply {
+    private fun buildTextPillView(el: HudElementLayout, initial: String): TextView {
+        return TextView(activity).apply {
             text = initial
             alpha = el.opacity.coerceIn(0.2f, 1f)
             setTextColor(parseColorInt(el.colorHex, 0xFFF8FAFF.toInt()))
@@ -161,6 +624,14 @@ class AngelicInGameOverlays(private val activity: Activity) {
                 setStroke(dp(1f), 0x44C9D3EB)
             }
         }
+    }
+
+    private fun addWatermark(el: HudElementLayout, screenW: Int, screenH: Int) {
+        addPanel(buildWatermarkView(el), (el.x * screenW).toInt(), (el.y * screenH).toInt(), Gravity.TOP or Gravity.START)
+    }
+
+    private fun addTextPill(el: HudElementLayout, initial: String, screenW: Int, screenH: Int): TextView {
+        val tv = buildTextPillView(el, initial)
         addPanel(tv, (el.x * screenW).toInt(), (el.y * screenH).toInt(), Gravity.TOP or Gravity.START)
         return tv
     }
@@ -189,7 +660,7 @@ class AngelicInGameOverlays(private val activity: Activity) {
         }
         try {
             wm.addView(view, params)
-            views.add(view)
+            liveViews.add(view)
         } catch (_: Throwable) {
         }
     }
@@ -211,23 +682,35 @@ class AngelicInGameOverlays(private val activity: Activity) {
         }
         try {
             wm.addView(view, params)
-            views.add(view)
+            liveViews.add(view)
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun clearLiveViews() {
+        liveViews.forEach { removeViewSafe(it) }
+        liveViews.clear()
+        sessionView = null
+        telemetryView = null
+    }
+
+    private fun removeViewSafe(v: View?) {
+        if (v == null) return
+        try {
+            wm.removeViewImmediate(v)
         } catch (_: Throwable) {
         }
     }
 
     fun hide() {
         running = false
+        editMode = false
         handler.removeCallbacks(ticker)
-        views.forEach { v ->
-            try {
-                wm.removeViewImmediate(v)
-            } catch (_: Throwable) {
-            }
-        }
-        views.clear()
-        sessionView = null
-        telemetryView = null
+        clearLiveViews()
+        removeViewSafe(editPillView)
+        editPillView = null
+        removeViewSafe(editorOverlayView)
+        editorOverlayView = null
     }
 
     private fun dp(value: Float): Int =
@@ -244,7 +727,7 @@ class AngelicInGameOverlays(private val activity: Activity) {
     private class CustomCrosshairView(
         context: Context,
         private val style: String,
-        private val radiusPx: Float,
+        private var radiusPx: Float,
         colorInt: Int
     ) : View(context) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -256,6 +739,13 @@ class AngelicInGameOverlays(private val activity: Activity) {
         private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = colorInt
             style = Paint.Style.FILL
+        }
+
+        fun updateStyle(newRadiusPx: Float, newColorInt: Int) {
+            radiusPx = newRadiusPx
+            paint.color = newColorInt
+            fillPaint.color = newColorInt
+            invalidate()
         }
 
         override fun onDraw(canvas: Canvas) {

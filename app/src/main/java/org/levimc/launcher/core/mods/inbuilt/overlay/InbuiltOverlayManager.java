@@ -981,6 +981,9 @@ public class InbuiltOverlayManager {
         if (hudOverlay != null) {
             hudOverlay.setHudEditorMode(active);
         }
+        if (angelicOverlays != null) {
+            angelicOverlays.setEditMode(active);
+        }
 
         if (modMenuButton != null) {
             if (active) {

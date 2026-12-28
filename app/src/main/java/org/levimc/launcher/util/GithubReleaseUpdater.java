@@ -48,18 +48,42 @@ public class GithubReleaseUpdater {
     }
 
     public static int compareVersion(String a, String b) {
+        if (a == null || b == null) return 0;
         a = a.startsWith("v") ? a.substring(1) : a;
         b = b.startsWith("v") ? b.substring(1) : b;
-        String[] x = a.split("\\.");
-        String[] y = b.split("\\.");
+        String[] x = a.split("[.-]");
+        String[] y = b.split("[.-]");
         int len = Math.max(x.length, y.length);
         for (int i = 0; i < len; i++) {
-            int vi = i < x.length ? Integer.parseInt(x[i]) : 0;
-            int vj = i < y.length ? Integer.parseInt(y[i]) : 0;
+            int vi = i < x.length ? parsePart(x[i]) : 0;
+            int vj = i < y.length ? parsePart(y[i]) : 0;
             if (vi > vj) return 1;
             if (vi < vj) return -1;
         }
         return 0;
+    }
+
+    private static int parsePart(String part) {
+        try {
+            return Integer.parseInt(part.replaceAll("[^0-9]", ""));
+        } catch (NumberFormatException ignored) {
+            return 0;
+        }
+    }
+
+    private static String pickInstallableApkUrl(JSONArray assets) {
+        String fallback = null;
+        for (int i = 0; i < assets.length(); i++) {
+            JSONObject asset = assets.optJSONObject(i);
+            if (asset == null) continue;
+            String name = asset.optString("name", "");
+            String url = asset.optString("browser_download_url", null);
+            if (url == null || !name.toLowerCase(java.util.Locale.US).endsWith(APK_ASSET_KEYWORD)) continue;
+            if (name.toLowerCase(java.util.Locale.US).contains("unsigned")) continue;
+            if (name.equalsIgnoreCase("ANGELIC_V1.apk")) return url;
+            if (fallback == null) fallback = url;
+        }
+        return fallback;
     }
 
     public void checkUpdate() {
@@ -78,17 +102,9 @@ public class GithubReleaseUpdater {
                     JSONObject json = new JSONObject(body);
                     String latestVersion = json.getString("tag_name");
                     JSONArray assets = json.getJSONArray("assets");
-                    String downloadUrl = null;
-                    for (int i = 0; i < assets.length(); i++) {
-                        JSONObject asset = assets.getJSONObject(i);
-                        String name = asset.getString("name");
-                        if (name.endsWith(APK_ASSET_KEYWORD)) {
-                            downloadUrl = asset.getString("browser_download_url");
-                            break;
-                        }
-                    }
+                    String downloadUrl = pickInstallableApkUrl(assets);
                     if (downloadUrl == null) {
-                        Log.e(TAG, "No APK asset found in release.");
+                        Log.e(TAG, "No installable APK asset found in release.");
                         return;
                     }
                     String localVersion = activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0).versionName;
@@ -121,17 +137,9 @@ public class GithubReleaseUpdater {
                     JSONObject json = new JSONObject(body);
                     String latestVersion = json.getString("tag_name");
                     JSONArray assets = json.getJSONArray("assets");
-                    String downloadUrl = null;
-                    for (int i = 0; i < assets.length(); i++) {
-                        JSONObject asset = assets.getJSONObject(i);
-                        String name = asset.getString("name");
-                        if (name.endsWith(APK_ASSET_KEYWORD)) {
-                            downloadUrl = asset.getString("browser_download_url");
-                            break;
-                        }
-                    }
+                    String downloadUrl = pickInstallableApkUrl(assets);
                     if (downloadUrl == null) {
-                        Log.e(TAG, "No APK asset found in release.");
+                        Log.e(TAG, "No installable APK asset found in release.");
                         return;
                     }
                     String localVersion = activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0).versionName;

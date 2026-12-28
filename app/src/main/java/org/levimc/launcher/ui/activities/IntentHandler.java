@@ -41,7 +41,7 @@ public class IntentHandler extends BaseActivity {
             }
 
             Intent launcherIntent = new Intent(originalIntent);
-            launcherIntent.setClass(this, MainActivity.class);
+            launcherIntent.setClass(this, com.angelic.client.AngelicMainActivity.class);
             startActivity(launcherIntent);
             finish();
             return;
@@ -66,7 +66,7 @@ public class IntentHandler extends BaseActivity {
             if (isMcRunning()) {
                 newIntent.setClassName(this, "com.mojang.minecraftpe.Launcher");
             } else {
-                newIntent.setClassName(this, "org.levimc.launcher.ui.activities.MainActivity");
+                newIntent.setClassName(this, "com.angelic.client.AngelicMainActivity");
             }
         }
 
@@ -91,7 +91,7 @@ public class IntentHandler extends BaseActivity {
             newIntent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             startActivity(newIntent);
         } else {
-            newIntent.setClass(this, MainActivity.class);
+            newIntent.setClass(this, com.angelic.client.AngelicMainActivity.class);
             newIntent.putExtra("LAUNCH_WITH_URI", true);
             startActivity(newIntent);
         }

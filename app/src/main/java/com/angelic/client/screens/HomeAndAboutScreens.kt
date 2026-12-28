@@ -40,7 +40,7 @@ fun HomeScreen(
     onOpenContent: () -> Unit,
     onOpenAccounts: () -> Unit,
     onOpenPackages: () -> Unit,
-    onOpenClassicLauncher: () -> Unit,
+    onOpenModsManager: () -> Unit,
     onCheckUpdates: () -> Unit
 ) {
     val p = LocalAngelicPalette.current
@@ -303,7 +303,7 @@ fun HomeScreen(
                 ) {
                     QuickActionButton("Accounts", Icons.Rounded.ManageAccounts, onOpenAccounts, Modifier.weight(1f))
                     QuickActionButton("Updates", Icons.Rounded.SystemUpdate, onCheckUpdates, Modifier.weight(1f))
-                    QuickActionButton("Classic UI", Icons.Rounded.Dashboard, onOpenClassicLauncher, Modifier.weight(1f))
+                    QuickActionButton("Mods", Icons.Rounded.Extension, onOpenModsManager, Modifier.weight(1f))
                 }
             }
         }

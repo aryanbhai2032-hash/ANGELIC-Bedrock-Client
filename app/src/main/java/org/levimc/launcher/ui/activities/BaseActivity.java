@@ -297,7 +297,7 @@ public class BaseActivity extends AppCompatActivity {
             });
         }
 
-        bindNavTab(R.id.nav_tab_launch, MainActivity.class);
+        bindNavTab(R.id.nav_tab_launch, com.angelic.client.AngelicMainActivity.class);
         bindNavTab(R.id.nav_tab_download, GameDownloadActivity.class);
         bindNavTab(R.id.nav_tab_instances, InstancesActivity.class);
         bindNavTab(R.id.nav_tab_about, AboutActivity.class);
@@ -314,7 +314,7 @@ public class BaseActivity extends AppCompatActivity {
         tab.setOnClickListener(v -> {
             if (page.isInstance(this)) return;
             Intent intent = new Intent(this, page);
-            if (page == MainActivity.class || sLivePages.contains(page)) {
+            if (page == com.angelic.client.AngelicMainActivity.class || page == MainActivity.class || sLivePages.contains(page)) {
                 intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             }
             startActivity(intent);

@@ -102,9 +102,9 @@ class AngelicEmergencyCrashActivity : Activity() {
             shareLog()
         }, LinearLayout.LayoutParams(0, dp(44f), 1f).apply { marginEnd = dp(8f) })
 
-        buttons.addView(makeBtn("Classic UI", "#334155") {
+        buttons.addView(makeBtn("Open Home", "#334155") {
             try {
-                startActivity(Intent(this, org.levimc.launcher.ui.activities.MainActivity::class.java).apply {
+                startActivity(Intent(this, AngelicMainActivity::class.java).apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
                 })
                 finish()

@@ -103,18 +103,17 @@ public class MainActivity extends BaseActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        binding = ActivityMainBinding.inflate(getLayoutInflater());
-        setContentView(binding.getRoot());
-        closeLauncherRestartAfterFirstDraw();
-        setupNavBar();
-        setupManagersAndHandlers();
-        if (!isInstanceShortcutIntent()) {
-            new GithubReleaseUpdater(this, "LiteLDev", "LeviLauncher-Android", permissionResultLauncher).checkUpdateOnLaunch();
+        Intent angelic = new Intent(this, com.angelic.client.AngelicMainActivity.class);
+        if (getIntent() != null) {
+            angelic.setAction(getIntent().getAction());
+            angelic.setData(getIntent().getData());
+            if (getIntent().getExtras() != null) {
+                angelic.putExtras(getIntent().getExtras());
+            }
         }
-        showEulaIfNeeded();
-        setupOnBackPressedCallback();
-
-        binding.getRoot().post(this::showPostEulaFlow);
+        angelic.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        startActivity(angelic);
+        finish();
     }
 
     @Override

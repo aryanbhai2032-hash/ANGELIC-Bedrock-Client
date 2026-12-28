@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.2] - 2026-12-28
+
+### Fixed
+- **Minecraft 1.26.71.1 Launch Fix (`libgxcore.so`):** Built clean, 16 KB-aligned Apache-2.0 `libdiscord_partner_sdk.so` ABI stub (`app/src/main/cpp/discord_stub/`) when `discord_partner_sdk.aar` is absent, resolving `Failed to prepare libc++_shared.so: Failed to load native image preparation`.
+- **Error Diagnostics:** Surfaced real `dlopen` / `Throwable` errors in `NativeBridgeHelper` and `NativeImageGuard` with `AngelicCrashLogger` recording.
+- **Landscape Lock:** Locked `AngelicSplashActivity`, `AngelicMainActivity`, and `AngelicEmergencyCrashActivity` to `sensorLandscape`.
+- **Removed LeviLauncher UI, EULA & Updater Redirects:** Redirected `MainActivity`, `SplashActivity`, `BaseActivity` launch tab, `CrashActivity`, `IntentHandler`, `InstanceShortcutManager`, `MinecraftProcessRestarter`, and `AngelicEmergencyCrashActivity` straight to `AngelicMainActivity`; removed LeviLauncher License Agreement dialog and `LiteLDev/LeviLauncher-Android` auto-updater; replaced `Classic UI` button with `Mods`; swapped leaf icons in layouts/overlays/notifications for `angelic_emblem`; rebranded user-facing strings, `news.json`, backup folders, and User-Agents to `ANGELIC`.
+- **Updater Asset Fix:** Fixed `GithubReleaseUpdater` to skip `-unsigned` APKs and prefer `ANGELIC_V1.apk`.
+
+### Changed
+- **Flarial-Style In-World HUD Editor:** Replaced the launcher preview canvas with a live interactive in-world editor inside `AngelicInGameOverlays` (`EDIT HUD` pill or Mod Menu → HUD Editor) featuring touch drag-and-drop over the Minecraft world, alignment grid, scale/opacity/color/visibility toolbar, Reset, and Done (saved directly to Rust core). Kept Heavenly Dark Glass UI theme intact.
+
 ## [0.1.1] - 2026-12-28
 
 ### Fixed

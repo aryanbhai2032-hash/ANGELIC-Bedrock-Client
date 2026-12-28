@@ -73,7 +73,7 @@ object MinecraftProcessRestarter {
     }
 
     private fun legacyLauncherRestartPendingIntent(context: Context): PendingIntent? {
-        val intent = Intent(context, MainActivity::class.java).apply {
+        val intent = Intent(context, com.angelic.client.AngelicMainActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         }
         val flags = PendingIntent.FLAG_NO_CREATE or
@@ -140,7 +140,7 @@ class LauncherRestartActivity : BaseActivity() {
             mainHandler.postDelayed({ hideSystemUI() }, 360L)
             mainHandler.postDelayed({
                 hideSystemUI()
-                startActivity(Intent(this, MainActivity::class.java).apply {
+                startActivity(Intent(this, com.angelic.client.AngelicMainActivity::class.java).apply {
                     addFlags(
                         Intent.FLAG_ACTIVITY_NEW_TASK or
                             Intent.FLAG_ACTIVITY_NO_ANIMATION
