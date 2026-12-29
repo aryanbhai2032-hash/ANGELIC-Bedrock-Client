@@ -89,13 +89,13 @@ jobs:
           ls -lh dist/
 
       - name: Upload ANGELIC_V2.apk
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ANGELIC_V2-apk
           path: dist/ANGELIC_V2.apk
 
       - name: Upload Release APK (unsigned)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ANGELIC_V2-unsigned-release-apk
           path: dist/ANGELIC_V2-unsigned-release.apk
