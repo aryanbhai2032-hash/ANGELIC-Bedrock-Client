@@ -45,7 +45,7 @@ def getGitTag() {
         }
         def parsed = stdout.toString().trim()
         if (!parsed.isEmpty()) {
-            tag = parsed.startsWith("v") ? parsed.substring(1) : parsed
+            tag = parsed.replaceFirst(/^v\.?/, '')
         }
     } catch (ignored) {
     }

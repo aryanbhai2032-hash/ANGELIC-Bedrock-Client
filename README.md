@@ -1,62 +1,114 @@
 <div align="center">
 
-<img src="assets/branding/angelic_logo.png" width="132" alt="ANGELIC Logo" />
+<img src="assets/branding/angelic_logo.png" width="136" alt="ANGELIC — Minecraft Bedrock Pocket Edition Launcher Logo" />
 
-# ANGELIC
+# ANGELIC — Minecraft Bedrock & Pocket Edition Launcher
 
-**Minecraft Bedrock Edition Client & Launcher for Android**
+**Free, open-source Minecraft: Bedrock Edition (MCPE / Pocket Edition) launcher and modular client for Android (`arm64-v8a`).**
 
-[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-A78BFA.svg)](LICENSE)
+[![Latest Release](https://img.shields.io/github/v/release/aryanbhai2032-hash/ANGELIC-Bedrock-Client?label=Release&color=A78BFA)](https://github.com/aryanbhai2032-hash/ANGELIC-Bedrock-Client/releases/latest)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-7C5CFF.svg)](LICENSE)
 [![Android](https://img.shields.io/badge/Android-9.0%2B%20(API%2028%2B)-C4B5FD.svg)](docs/COMPATIBILITY.md)
-[![Architecture](https://img.shields.io/badge/ABI-arm64--v8a-7C5CFF.svg)](docs/COMPATIBILITY.md)
-[![Rust](https://img.shields.io/badge/Core-Rust%20%2B%20JNI-E9D5FF.svg)](docs/ARCHITECTURE.md)
+[![ABI](https://img.shields.io/badge/ABI-arm64--v8a-9333EA.svg)](docs/COMPATIBILITY.md)
+[![CI](https://github.com/aryanbhai2032-hash/ANGELIC-Bedrock-Client/actions/workflows/angelic-ci.yml/badge.svg)](https://github.com/aryanbhai2032-hash/ANGELIC-Bedrock-Client/actions/workflows/angelic-ci.yml)
+
+[Download `ANGELIC_V1.apk`](https://github.com/aryanbhai2032-hash/ANGELIC-Bedrock-Client/releases/latest) · [Features](docs/FEATURES.md) · [Compatibility](docs/COMPATIBILITY.md) · [Architecture](docs/ARCHITECTURE.md) · [Build Guide](docs/BUILDING.md) · [Changelog](CHANGELOG.md)
 
 </div>
 
 ---
 
-## Overview
+## About ANGELIC Launcher
 
-**ANGELIC** is a modular, customizable Minecraft: Bedrock Edition (Pocket Edition) client and launcher for Android featuring a **Heavenly Dark Glass** interface, an animated winged opening splash screen, and a hybrid **Rust + Kotlin/Jetpack Compose + C++** architecture.
+**ANGELIC** is an advanced, open-source **Minecraft Bedrock Pocket Edition launcher for Android** designed for players who want fast multi-version launching, native mod management, clean world and pack tools, and a **Heavenly Dark Glass** landscape interface inspired by modern desktop Minecraft clients.
 
-ANGELIC is a derivative project built on top of [LiteLDev/LeviLauncher-Android](https://github.com/LiteLDev/LeviLauncher-Android) (Apache-2.0), preserving its working Minecraft installation/version management, Play Store license verification, Xbox/Microsoft authentication, world/resource-pack tools, native mod loader, and `:pojav_controls` integration while introducing a redesigned interface and Rust core engine.
+Powered by a hybrid **Rust core (`libangelic_core.so`) + Kotlin / Jetpack Compose + C++ / JNI** engine and built on top of [LiteLDev/LeviLauncher-Android](https://github.com/LiteLDev/LeviLauncher-Android) (Apache-2.0), ANGELIC preserves proven Bedrock Edition launch infrastructure while adding a custom visual identity, animated opening splash, live in-world HUD customization, guarded SDK initialization, and automatic mobile-storage crash logging.
 
-> **Legitimate Ownership Required:** ANGELIC requires a legitimate, licensed copy of Minecraft: Bedrock Edition installed from Google Play (`com.mojang.minecraftpe`). It never downloads or redistributes Minecraft APKs and does not bypass authentication or licensing.
+> **Legitimate Copy Required:** ANGELIC requires a legitimate, licensed installation of **Minecraft: Bedrock Edition** from Google Play (`com.mojang.minecraftpe`). It never downloads or redistributes copyrighted Minecraft APKs, never bypasses Xbox/Play licensing, and intentionally excludes cheats or anti-cheat bypasses.
 
 ---
 
-## Key Features
+## Download & Install (`ANGELIC_V1.apk`)
 
-- **Heavenly Dark Glass UI (Jetpack Compose):** Responsive desktop-inspired rail navigation & two-panel Settings on landscape/tablets, single-panel drill-down & bottom navigation on portrait phones, plus Light Glass theme option.
-- **Animated Opening Splash:** Winged emblem scale/reveal, pulsing halo ring, drifting feather/starlight particles, metallic wordmark sheen sweep, tap-to-skip, and Performance Mode toggle.
-- **Hybrid Rust Core (`libangelic_core.so`):** Dedicated Cargo workspace (`angelic-core`, `angelic-config`, `angelic-modules`, `angelic-profiles`, `angelic-performance`, `angelic-android-bridge`) with atomic JSON saves, backup/corruption recovery, and batched JNI dispatch.
-- **Searchable Module Library:** 9 categories (`Combat`, `Movement`, `Player`, `Render`, `World`, `Utility`, `HUD`, `Performance`, `Misc`), favorites, inline settings, compatibility badges, and reset controls.
-- **Touch HUD Editor:** Live drag-and-drop preview canvas, scale/opacity/text-size sliders, color swatches, lock toggle, reset, and named HUD layout profiles synced to real in-game overlays.
-- **Profile Manager:** Create, rename, duplicate, delete, activate, set default, import/export validated JSON, auto-save, and restore previous configuration backups.
-- **Real In-Game Overlays:** ANGELIC Watermark, Custom Crosshair (`cross`, `dot`, `halo`, `diamond`), Session Timer, and live Rust `/proc/meminfo` RAM telemetry rendered inside Minecraft via `TYPE_APPLICATION_PANEL`.
-- **Preserved LeviLauncher Power Tools:** Multi-version APK import with version isolation, Google Play verification, Xbox/Microsoft account management, World/LevelDB/NBT editor, Resource/Behavior Pack manager, `lip` package catalog, native `.so` mod loader, and inbuilt mods (FPS, CPS, Zoom, Auto Sprint, Snaplook, Gyro, Virtual Cursor, More Buttons, Hotbar Slot, PojavControls).
-- **Offline-First & Honest Telemetry:** Works without Firebase credentials or Discord SDK AAR. No fabricated FPS or fake features; pack-dependent or version-sensitive modules are clearly labeled.
+1. Open the [**Latest GitHub Release**](https://github.com/aryanbhai2032-hash/ANGELIC-Bedrock-Client/releases/latest) and download **`ANGELIC_V1.apk`** (arm64-v8a).
+2. **Important:** If you already have **LeviLauncher** installed, uninstall it first. Prebuilt `libgxcore.so` requires the `org.levimc.launcher` Android package ID (`FNV1a-64` check inside `JNI_OnLoad`), so Android will reject an install over a differently signed build. All visible branding, icons, splash screen, and UI are **ANGELIC**.
+3. Install `ANGELIC_V1.apk` and grant permission to install unknown apps if prompted.
+4. Make sure a legitimate copy of Minecraft: Bedrock Edition (`1.21.80+`, including `1.26.71.1`) is installed from Google Play, then launch **ANGELIC** in landscape mode.
+
+---
+
+## Everything Included in the Launcher
+
+### Core Launcher & Minecraft Management
+- **Multi-Version Launcher:** Detect installed Minecraft Bedrock / Pocket Edition versions, import isolated APK builds safely, and launch directly into the game with real version and installation checks.
+- **Minecraft `1.26.71.1` Launch Fixes:** Includes `preloader` signature rule support, NDK `28.2` `emutls.c.o` (`__emutls_get_address`) symbol resolution, `org.levimc.launcher` `applicationId` compatibility for `libgxcore.so`, guarded `PlayGamesInitializer` (`PlayGamesSdk.initialize()` before `libminecraftpe.so`), and C++ JNI pending-exception guards.
+- **Worlds, Packs & Backups:** Manage worlds (LevelDB / NBT inspector & custom flat worlds), resource packs, behavior packs, servers, screenshots, structures, `options.txt`, and local backups (`Downloads/ANGELIC/Backups`).
+- **Native Mod Loader & Catalog:** Load compatible ARM64 `.so` mods via `preloader`, browse the community package catalog, and toggle inbuilt utility mods (`FPS`, `CPS`, `Zoom`, `Auto Sprint`, `Snaplook`, `Gyro`, `Virtual Cursor`, `More Buttons`, `Hotbar Slot`, and `:pojav_controls`).
+- **Xbox / Microsoft Account Support:** Sign in and manage accounts through preserved authentication helpers without bypassing official checks.
+
+### Client Interface & Customization
+- **Heavenly Dark Glass UI (Landscape):** Custom dark glassmorphism Jetpack Compose launcher with desktop-style rail navigation, two-panel Settings (`General`, `Performance`, `Game`, `Theme`, `Account`, `About`), Home dashboard, and optional Light theme.
+- **Animated Opening Splash:** Winged ANGELIC emblem reveal, pulsing halo ring, drifting feather and starlight particles, wordmark sheen sweep, tap-to-skip, and Performance Mode respect.
+- **Flarial-Style In-World HUD Editor:** Customize overlays live *inside* a Minecraft world (`EDIT HUD` pill or Mod Menu → HUD Editor) with touch drag-and-drop, alignment grid, scaling, opacity, color swatches, visibility toggles, Reset, and Done saved directly to Rust config.
+- **Real In-Game Overlays:** ANGELIC Watermark, Custom Crosshair (`cross`, `dot`, `halo`, `diamond`), Session Timer, and live `/proc/meminfo` RAM telemetry rendered over Minecraft via `TYPE_APPLICATION_PANEL`.
+- **Searchable Module Library:** 9 categories (`Combat`, `Movement`, `Player`, `Render`, `World`, `Utility`, `HUD`, `Performance`, `Misc`), favorites, settings, compatibility badges, reset controls, and import/export.
+- **Profile Manager:** Create, rename, duplicate, delete, activate, set default, auto-save, backup-restore, and import/export validated JSON profiles.
+
+### Stability, Rust Engine & Crash Diagnostics
+- **Hybrid Rust Core (`libangelic_core.so`):** Modular Cargo workspace (`angelic-core`, `angelic-config`, `angelic-modules`, `angelic-profiles`, `angelic-performance`, `angelic-android-bridge`) handling config validation, module state, profiles, atomic writes, corruption recovery, and real telemetry over batched JNI calls with `catch_unwind` safety.
+- **Automatic Crash Logger (`AngelicCrashLogger` + `xCrash`):** Early startup breadcrumbs and full Java/native/ANR crash reports are automatically saved to `Downloads/ANGELIC_Logs/` (plus app-specific media/data folders) with no storage permission prompt on Android 10+.
+- **Emergency Crash Viewer:** Zero-dependency `:crash` process activity with Copy, Share, and quick relaunch controls, plus a manual **Save Log** button under **About**.
+- **Offline-First Design:** Core launcher, modules, HUD, profiles, and settings work completely offline without requiring Firebase credentials or an account.
 
 ---
 
 ## Requirements
 
-- **OS:** Android 9.0 (API 28) or higher
-- **Architecture:** `arm64-v8a` (64-bit ARM)
-- **Minecraft:** Legitimate Google Play installation of Minecraft: Bedrock Edition `1.21.80` or later
-- **RAM:** 2 GB minimum (4 GB+ recommended for modded instances)
+| Requirement | Minimum | Recommended |
+| --- | --- | --- |
+| **Operating System** | Android 9.0 (API 28) | Android 12+ (API 31+) |
+| **CPU Architecture** | `arm64-v8a` (64-bit ARM) | `arm64-v8a` |
+| **Page Size** | 4 KB or 16 KB | 16 KB aligned |
+| **Minecraft Edition** | Bedrock / Pocket Edition `1.21.80+` | Latest Play Store release (`1.26.71.1` tested in build) |
+| **Memory** | 2 GB RAM | 4 GB+ RAM |
+
+See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) for full details.
+
+---
+
+## Project Architecture
+
+```text
+ANGELIC/
+├── android / app/              # Kotlin + Jetpack Compose UI, launcher activities, overlays, CMake/JNI
+│   ├── src/main/java/com/angelic/   # Heavenly Dark Glass UI, splash, crash logger, in-game overlays
+│   ├── src/main/java/org/levimc/    # Preserved launcher engine, mod loader, PlayGamesInitializer
+│   └── src/main/cpp/                # preloader, libHttpClient, worldtools, discord_stub (ABI shim)
+├── minecraft/                  # Preserved Mojang/Xbox Android bridge module
+├── pojav_controls/             # Virtual/keyboard/mouse control layer (LGPL-3.0-or-later)
+├── rust/                       # Cargo workspace -> 16 KB-aligned libangelic_core.so
+├── resources/                  # Launcher catalog, changelog.json, preloader signature rules
+├── scripts/                    # Release content validator & submodule JNI guard patcher
+├── docs/                       # Architecture, building, features, comparison, compatibility
+└── .github/workflows/          # Automated Rust + Android tests, APK builds & tagged releases
+```
 
 ---
 
 ## Building From Source
 
-See [docs/BUILDING.md](docs/BUILDING.md) for complete setup instructions. Quick start:
+See [docs/BUILDING.md](docs/BUILDING.md) for full environment setup. Quick start:
 
 ```bash
-# 1. Host Rust unit tests
-cargo test --workspace --manifest-path rust/Cargo.toml
+# 1. Clone recursively (includes preloader and libHttpClient submodules)
+git clone --recursive https://github.com/aryanbhai2032-hash/ANGELIC-Bedrock-Client.git
+cd ANGELIC-Bedrock-Client
 
-# 2. Cross-compile Rust core (requires Android NDK 28.2 + aarch64-linux-android target)
+# 2. Apply ANGELIC's JNI pending-exception guards to C++ submodules
+python3 scripts/apply_submodule_jni_guards.py
+
+# 3. Run Rust workspace tests & cross-compile ARM64 libangelic_core.so (NDK 28.2)
+cargo test --workspace --manifest-path rust/Cargo.toml
 NDK_BIN="$ANDROID_HOME/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin"
 CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$NDK_BIN/aarch64-linux-android28-clang" \
 CC_aarch64_linux_android="$NDK_BIN/aarch64-linux-android28-clang" \
@@ -65,16 +117,28 @@ RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384" \
 cargo build --manifest-path rust/Cargo.toml --package angelic-android-bridge --target aarch64-linux-android --release
 cp rust/target/aarch64-linux-android/release/libangelic_core.so app/src/main/jniLibs/arm64-v8a/
 
-# 3. Android unit tests & debug APK
+# 4. Validate release metadata, run Android unit tests, and build debug APK
+python3 scripts/validate_release_content.py
 ./gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
+
+---
+
+## Known Limitations & Transparency
+
+- **Shared Package ID (`org.levimc.launcher`):** Prebuilt `libgxcore.so` verifies the process name/package hash (`FNV1a-64("org.levimc.launcher") == 0xe3478b51a51fa9a3`) in `JNI_OnLoad`. Uninstall LeviLauncher before installing `ANGELIC_V1.apk`.
+- **`libdiscord_partner_sdk.so` ABI Shim:** Because upstream's proprietary Discord Social SDK AAR requires a private token, open-source builds compile a 16 KB-aligned Apache-2.0 ABI shim exporting no-op `Discord_*` symbols (Discord Rich Presence stays off) plus real NDK `28.2` `emutls.c.o` (`__emutls_get_address`). Dropping the official `app/libs/discord_partner_sdk.aar` automatically disables the shim.
+- **Optional Firebase:** Analytics/Crashlytics/Messaging are disabled unless `app/google-services.json` is supplied.
+- **Memory-Restricted Features:** Bedrock features requiring unrestricted internal memory access (such as Fullbright, Armor/Potion HUD, or Coordinates without a pack/script) are clearly labeled **Pack / Script Required** rather than faked.
+- **Version-Sensitive Native Hooks:** Hooks in prebuilt `libinbuiltmods.so` (`Zoom`, `Snaplook`, `FpsUnlocker`, `AutoSprint`, `Gyro`, `HotbarSlot`) may need updates when Mojang ships new Bedrock builds.
+- **No Cheats or Piracy:** Hitboxes, kill-aura, reach, packet manipulation, anti-cheat bypasses, and pirated APK downloads are strictly excluded.
 
 ---
 
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md)
-- [Building](docs/BUILDING.md)
+- [Building Guide](docs/BUILDING.md)
 - [Features & Limitations](docs/FEATURES.md)
 - [Flarial & Atlas Comparison](docs/FEATURE_COMPARISON.md)
 - [Compatibility Matrix](docs/COMPATIBILITY.md)
@@ -83,24 +147,19 @@ cp rust/target/aarch64-linux-android/release/libangelic_core.so app/src/main/jni
 
 ---
 
-## Known Limitations
-
-- Features requiring unrestricted game-memory access (e.g., Fullbright, Coordinates, Armor/Potion HUD) are explicitly marked **Pack / Script Required** unless a compatible Resource Pack, Behavior Pack, or Script API add-on is used.
-- Prebuilt native hooks in `libinbuiltmods.so` (`Zoom`, `Snaplook`, `FpsUnlocker`, `HotbarSlot`, `AutoSprint`, `Gyro`) are version-sensitive to Minecraft updates.
-- Discord Rich Presence is cleanly disabled unless `discord_partner_sdk.aar` and a numeric `discord.application_id` are provided at build time.
-- Firebase Analytics/Crashlytics/Messaging are optional and disabled unless `app/google-services.json` is provided. Automatic local crash & startup logging (`AngelicCrashLogger` + `xCrash`) saves reports to `Downloads/ANGELIC_Logs/` without requiring storage permissions on Android 10+.
-- Cheats, hitboxes, packet manipulation, and anti-cheat bypasses are intentionally excluded.
-
----
-
 ## License & Attribution
 
-ANGELIC is distributed under the **Apache License, Version 2.0** — see [LICENSE](LICENSE) and [NOTICE](NOTICE).
+**ANGELIC** is licensed under the **Apache License, Version 2.0** — see [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
-Special thanks to **LeviMC** and contributors of [LiteLDev/LeviLauncher-Android](https://github.com/LiteLDev/LeviLauncher-Android). Third-party components retain their original licenses:
+Built with respect and attribution to **LeviMC** and contributors of [LiteLDev/LeviLauncher-Android](https://github.com/LiteLDev/LeviLauncher-Android). Third-party components retain their original licenses:
 - `:pojav_controls` — LGPL-3.0-or-later (`pojav_controls/LICENSE`, `pojav_controls/NOTICE`)
 - `worldtools` NBT & BinaryStream — MPL-2.0 (`app/src/main/assets/worldtools/mpl-source.zip`)
 - `worldtools` LevelDB, Snappy, Zstd — BSD-3-Clause
 - `libHttpClient` — MIT License (`app/src/main/cpp/libHttpClient/LICENSE.md`)
 
-Minecraft is a trademark of Mojang Synergies AB / Microsoft Corporation. ANGELIC is not an official Minecraft product and is not approved by or associated with Mojang or Microsoft.
+Minecraft is a trademark of Mojang Synergies AB / Microsoft Corporation. ANGELIC is an independent open-source launcher and is not an official Minecraft product, nor approved by or associated with Mojang or Microsoft.
+
+<details>
+<summary>Search Keywords</summary>
+Minecraft Bedrock Edition launcher Android, Minecraft Pocket Edition launcher, MCPE launcher Android, Bedrock client Android, modular MCPE client, Minecraft Bedrock mod loader Android, ARM64 Minecraft launcher, open source MCPE launcher, dark glass Minecraft launcher, in-world HUD editor Minecraft Bedrock, LeviLauncher derivative, ANGELIC Bedrock Client.
+</details>

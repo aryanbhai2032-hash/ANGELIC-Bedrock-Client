@@ -1,8 +1,22 @@
 {
   "schemaVersion": 1,
-  "headline": "ANGELIC v0.1.3",
-  "summary": "Fixed Minecraft 1.26.71.1 launch crashes: PlayGamesSdk initialization, libgxcore.so JNI_ERR (applicationId), __emutls_get_address, and native JNI pending-exception guards.",
+  "headline": "ANGELIC v.1.1.1",
+  "summary": "Public Minecraft Bedrock & Pocket Edition Android launcher release with MC 1.26.71.1 fixes, guarded PlayGamesSdk initialization, JNI guards, and updated documentation.",
   "sections": [
+    {
+      "title": "v.1.1.1 - Public Minecraft Bedrock Launcher Release",
+      "items": [
+        {
+          "text": "Consolidated all Minecraft 1.26.71.1 fixes (PlayGamesInitializer, libgxcore.so JNI_ERR & __emutls_get_address, JNI pending-exception guards) into public release v.1.1.1."
+        },
+        {
+          "text": "Rewrote README, compatibility matrix, contributing guide, and GitHub topics for Minecraft Bedrock Pocket Edition launcher discoverability."
+        },
+        {
+          "text": "Updated Gradle version parser so tag v.1.1.1 resolves cleanly to versionName 1.1.1."
+        }
+      ]
+    },
     {
       "title": "v0.1.3 - Minecraft 1.26.71.1 Launch & Play Games Fixes",
       "items": [

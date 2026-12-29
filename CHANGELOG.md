@@ -1,5 +1,12 @@
 # Changelog
 
+## [v.1.1.1] - 2026-12-28
+
+### Changed
+- Public launcher release (`v.1.1.1`) consolidating all Minecraft: Bedrock Edition / Pocket Edition (`1.26.71.1`) launch fixes, `PlayGamesInitializer`, `libgxcore.so` `JNI_ERR`/`__emutls_get_address` fixes, JNI pending-exception guards, landscape UI, Flarial-style in-world HUD editor, and `Downloads/ANGELIC_Logs/` crash logging.
+- Rewrote `README.md`, `docs/COMPATIBILITY.md`, `CONTRIBUTING.md`, and GitHub repository metadata/topics for full launcher documentation and discoverability.
+- Updated `getGitTag()` in `app/build.gradle` to strip an optional dot after `v` so tag `v.1.1.1` builds cleanly with `versionName "1.1.1"`.
+
 ## [0.1.3] - 2026-12-28
 
 ### Fixed
