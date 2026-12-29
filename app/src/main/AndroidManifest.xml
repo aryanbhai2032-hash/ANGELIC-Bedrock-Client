@@ -71,6 +71,9 @@
             android:name="com.google.firebase.provider.FirebaseInitProvider"
             android:authorities="${applicationId}.firebaseinitprovider"
             tools:node="remove" />
+        <!-- PlayGamesInitProvider is removed so PlayGamesSdk.initialize() runs safely inside
+             LauncherApplication.onCreate() and MinecraftActivity.onCreate() via PlayGamesInitializer
+             with Throwable handling and AngelicCrashLogger reporting (still runs before libminecraftpe.so). -->
         <provider
             android:name="com.google.android.gms.games.provider.PlayGamesInitProvider"
             android:authorities="${applicationId}.playgamesinitprovider"

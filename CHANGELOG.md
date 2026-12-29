@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.3] - 2026-12-28
+
+### Fixed
+- **Google Play Games SDK Initialization Crash (`PlayGamesSdk has not been initialized`):** Added idempotent, `Throwable`-guarded `PlayGamesInitializer` called from `LauncherApplication.onCreate()` and `MinecraftActivity.onCreate()` before `super.onCreate(savedInstanceState)` so `libminecraftpe.so`'s `PlayGames.getAchievementsClient(activity)` JNI calls no longer throw `IllegalStateException` (keeping `PlayGamesInitProvider` suppressed so startup failures are logged cleanly via `AngelicCrashLogger`).
+- **JNI Pending-Exception Guards:** Guarded `SetClipboardTextImpl` in `preloader/JavaRuntime.cpp` and `NetworkObserver.Initialize`/`Cleanup` in `libHttpClient/PlatformComponents_Android.cpp` (applied reproducibly in CI via `scripts/apply_submodule_jni_guards.py`).
+- **Minecraft 1.26.71.1 `libgxcore.so` `JNI_ERR` Fix (`applicationId`):** Disassembly of prebuilt `libgxcore.so` (`JNI_OnLoad` at `0x29b050` → `0x1a7654` → `0x1aa83c`) proved it checks `/proc/self/cmdline` and `ActivityThread.currentApplication().getPackageName()` length (`0x13` = 19) and `FNV1a-64 == 0xe3478b51a51fa9a3` (`"org.levimc.launcher"`). Restored `applicationId "org.levimc.launcher"` while keeping all visible branding (`app_name`, launcher icon, splash, UI) as `ANGELIC`.
+- **Minecraft 1.26.71.1 `libgxcore.so` TLS Fix (`__emutls_get_address`):** Extracted and exported NDK compiler-rt's real `emutls.c.o` (`__emutls_get_address`) from `libdiscord_partner_sdk.so`, fixing `dlopen failed: cannot locate symbol "__emutls_get_address" referenced by libgxcore.so`.
+
 ## [0.1.2] - 2026-12-28
 
 ### Fixed

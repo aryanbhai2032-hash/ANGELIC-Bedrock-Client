@@ -78,6 +78,9 @@ class LauncherApplication : Application() {
             com.angelic.core.AngelicCrashLogger.recordNonFatal(this, "PreferenceManager.init", t)
         }
 
+        com.angelic.core.AngelicCrashLogger.breadcrumb("PlayGamesInitializer.ensureInitialized")
+        PlayGamesInitializer.ensureInitialized(this)
+
         try {
             com.angelic.core.AngelicCrashLogger.breadcrumb("AngelicBridge.ensureInitialized")
             com.angelic.core.AngelicBridge.ensureInitialized(this)

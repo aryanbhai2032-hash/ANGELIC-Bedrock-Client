@@ -125,6 +125,14 @@ class MinecraftActivity : MainActivity(), PojavControlsHost {
         trace.mark("Native mod enable started")
         ModManager.enableLoadedMods()
         trace.mark("Native mod enable finished")
+        val playGamesReady = PlayGamesInitializer.ensureInitialized(this)
+        trace.mark(
+            if (playGamesReady) {
+                "PlayGamesSdk ready"
+            } else {
+                "PlayGamesSdk unavailable: ${PlayGamesInitializer.lastErrorMessage() ?: "unknown"}"
+            }
+        )
         setLeviKeepRunningInBackground(FeatureSettings.getInstance().isForegroundServiceEnabled())
         trace.mark("Mojang MainActivity super.onCreate starting")
         try {

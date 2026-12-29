@@ -84,7 +84,8 @@ android {
     namespace 'org.levimc.launcher'
     compileSdkVersion 36
     defaultConfig {
-        applicationId "com.angelic.client"
+        // libgxcore.so enforces FNV1a-64(cmdline/packageName) == 0xe3478b51a51fa9a3 ("org.levimc.launcher") in JNI_OnLoad.
+        applicationId "org.levimc.launcher"
         minSdkVersion 28
         targetSdkVersion 35
         versionCode getVersionCodeByTimestamp()

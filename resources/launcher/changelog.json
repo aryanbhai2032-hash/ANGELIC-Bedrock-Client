@@ -1,8 +1,25 @@
 {
   "schemaVersion": 1,
-  "headline": "ANGELIC v0.1.2",
-  "summary": "Fixed Minecraft 1.26.71.1 launch preparation, locked landscape mode, removed LeviLauncher UI/update redirects, and added Flarial-style in-world HUD editing.",
+  "headline": "ANGELIC v0.1.3",
+  "summary": "Fixed Minecraft 1.26.71.1 launch crashes: PlayGamesSdk initialization, libgxcore.so JNI_ERR (applicationId), __emutls_get_address, and native JNI pending-exception guards.",
   "sections": [
+    {
+      "title": "v0.1.3 - Minecraft 1.26.71.1 Launch & Play Games Fixes",
+      "items": [
+        {
+          "text": "Added guarded PlayGamesInitializer in LauncherApplication.onCreate() and MinecraftActivity.onCreate() to fix IllegalStateException: PlayGamesSdk has not been initialized."
+        },
+        {
+          "text": "Restored applicationId org.levimc.launcher required by prebuilt libgxcore.so JNI_OnLoad while keeping all visible branding as ANGELIC."
+        },
+        {
+          "text": "Exported real LLVM compiler-rt __emutls_get_address (emutls.c.o) from libdiscord_partner_sdk.so so libgxcore.so resolves all required dynamic symbols."
+        },
+        {
+          "text": "Added JNI pending-exception guards in preloader JavaRuntime.cpp and libHttpClient PlatformComponents_Android.cpp (applied in CI via scripts/apply_submodule_jni_guards.py)."
+        }
+      ]
+    },
     {
       "title": "v0.1.2 - Landscape, MC 1.26.71+ & In-World HUD",
       "items": [
