@@ -27,7 +27,7 @@ jobs:
         run: python3 scripts/apply_submodule_jni_guards.py
 
       - name: Setup JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           java-version: "21"
           distribution: temurin
