@@ -1,0 +1,669 @@
+================================================================================
+ANGELIC — MASTER BUILD PROMPT & ENGINEERING GUIDE
+("prompt for making this app by your self by Antigravity")
+================================================================================
+
+Repository : https://github.com/aryanbhai2032-hash/ANGELIC-Bedrock-Client
+Release    : v.1.1.1 (versionName: 1.1.1)
+License    : Apache-2.0 (derivative of LiteLDev/LeviLauncher-Android)
+Platform   : Android 9.0+ (API 28+), arm64-v8a, 16 KB page-size aligned
+Stack      : Rust Core + Kotlin / Jetpack Compose + Java / C++ / JNI
+Created    : 2026-12-28 (by Antigravity & aryanbhai2032-hash)
+
+--------------------------------------------------------------------------------
+PART 1: HOW TO USE THIS PROMPT (READ FIRST)
+--------------------------------------------------------------------------------
+
+Who this is for:
+  Anyone who wants to build their own complete, functional Minecraft: Bedrock
+  Edition (Pocket Edition / MCPE) Android launcher and modular client—matching
+  what we built in ANGELIC—using a single master prompt in Antigravity (or any
+  strong agentic AI coding assistant) without hitting all the real crashes and
+  native-library traps we discovered and fixed.
+
+Prerequisites before you start:
+  1. An agentic coding environment with shell + file editing access (Antigravity,
+     etc.) running on Linux, macOS, or Windows WSL2.
+  2. Installed toolchain (or let your agent install it):
+     - git (with recursive submodule support)
+     - JDK 21 (Temurin recommended)
+     - Rust stable + `aarch64-linux-android` target
+     - Android SDK: compileSdk 36, targetSdk 35, minSdk 28
+     - Android Build-Tools 35.0.0 (`zipalign`, `aapt`)
+     - CMake 3.22.1
+     - Android NDK 28.2.13676358 (r28c)  <-- keep exact version for toolchain consistency
+     - Python 3.12+ (for validator & submodule patch scripts)
+     - Optional: GitHub CLI (`gh`), authenticated to your GitHub account
+  3. Reference assets (optional but strongly recommended):
+     - Your own app logo PNG (`<APP_LOGO>.png`)
+     - Your own UI layout / color palette mockup PNG (`<APP_UI>.png`)
+  4. Optional proprietary files (NOT required for offline-first builds):
+     - `app/libs/discord_partner_sdk.aar` (enables real Discord Rich Presence;
+       if omitted, the prompt builds a clean Apache-2.0 ABI shim with real
+       `emutls.c.o` so `libgxcore.so` still loads)
+     - `app/google-services.json` (enables Firebase Analytics/Crashlytics/FCM;
+       if omitted, Firebase Gradle plugins stay skipped cleanly)
+  5. A REAL arm64-v8a Android phone with a legitimate Google Play copy of
+     Minecraft: Bedrock Edition (`com.mojang.minecraftpe`, version 1.21.80+,
+     tested against 1.26.71.1 build rules).
+     * Never test-claim a launcher works solely because Gradle compiled.
+
+How to run the prompt:
+  1. Copy everything inside PART 2 ("MASTER PROMPT — COPY FROM HERE TO END").
+  2. Replace these placeholders with your own branding:
+     - `ANGELIC` -> your app display name (or keep ANGELIC if rebuilding ANGELIC)
+     - `com.angelic.client` -> your Java/Kotlin UI package (DO NOT change
+       `applicationId "org.levimc.launcher"` if reusing prebuilt `libgxcore.so`!)
+     - `ANGELIC_V1.apk` -> your preferred release APK filename
+     - `<YOUR_GITHUB_OWNER>/<YOUR_REPO_NAME>` -> your GitHub repo
+  3. Attach your logo/UI reference images to the first message.
+  4. Let the AI work through all phases sequentially (Audit -> Foundation ->
+     UI -> Rust Core -> Minecraft Integration & SDK Fixes -> Testing -> CI/CD ->
+     Device Testing -> Publish).
+  5. IMPORTANT: Tell the AI to give you a test APK FIRST before publishing to
+     GitHub or making the repo public.
+  6. Uninstall any existing LeviLauncher on your test phone before installing
+     the APK (both share `applicationId "org.levimc.launcher"` due to
+     `libgxcore.so`'s `FNV1a-64` package check; Android rejects mismatched
+     signing keys).
+  7. Test opening the app, navigating all tabs, launching Minecraft, entering a
+     world, opening the in-world HUD editor, and pressing Back.
+  8. If a device crash happens, grab the saved crash log from:
+       `Downloads/ANGELIC_Logs/ANGELIC_latest_crash.txt`
+     OR connect the phone via USB and run:
+       ```bash
+       adb logcat -c
+       adb logcat -v time | grep -iE "gxcore|MinecraftLaunchTrace|ANGELIC|PlayGames|UnsatisfiedLinkError|AndroidRuntime"
+       ```
+     Paste the exact stack trace back into the AI so it fixes root causes, not
+     symptoms.
+  9. Once you confirm it runs on your phone, tell the AI to commit, tag, make the
+     repo public (if desired), and verify GitHub Actions attaches your APK to
+     the GitHub Release.
+
+What you MAY safely customize vs what you MUST keep unchanged:
+  SAFE TO CUSTOMIZE:
+  - App visible name (`app_name`), launcher icon, splash animation, wordmark
+  - Compose theme colors, glass opacity, blur, fonts, particles, layouts
+  - Java/Kotlin namespace for your new UI/core (`com.<you>.client`, `com.<you>.core`)
+  - Rust crates, module categories, default presets, profiles, HUD element styles
+  - Release APK filename (`ANGELIC_V1.apk` -> `<YOUR_APP>_V1.apk`)
+  - GitHub repo name, description, topics, README, CHANGELOG
+
+  MUST KEEP UNCHANGED (unless you replace Mojang/LeviMC prebuilt binaries):
+  - `applicationId "org.levimc.launcher"` (enforced by `libgxcore.so` JNI_OnLoad)
+  - `namespace 'org.levimc.launcher'`
+  - Existing JNI-locked packages:
+    * `org.levimc.launcher.util.NativeBridgeHelper`
+    * `org.levimc.launcher.core.mods.inbuilt.nativemod.*`
+    * `org.levimc.launcher.preloader.*`
+    * `com.mojang.minecraftpe.*`
+  - Original Apache-2.0 (`LICENSE`, `NOTICE`), LGPL-3.0-or-later
+    (`pojav_controls/`), MPL-2.0 (`worldtools/`), BSD-3-Clause, and MIT notices
+  - Single `LauncherApplication` class inside `Application.kt` (never duplicate)
+
+
+--------------------------------------------------------------------------------
+PART 2: MASTER PROMPT — COPY EVERYTHING BETWEEN THE MARKERS BELOW
+--------------------------------------------------------------------------------
+
+<<<START MASTER PROMPT>>>
+
+You are a senior team of Android engineers, Rust systems engineers, JNI/NDK
+specialists, reverse-engineering analysts, UI/UX designers, and DevOps
+engineers.
+
+Mission: Design, build, verify, document, and publish a complete, production-
+quality Android Minecraft: Bedrock Edition (Pocket Edition / MCPE) launcher and
+modular client named **ANGELIC** (subtitle: **Minecraft Bedrock Client**).
+
+This MUST be a real, compiling, functional launcher—NOT a UI mockup, static
+prototype, fake toggle app, or incomplete starter.
+
+================================================================================
+1. ABSOLUTE ENGINEERING & HONESTY RULES
+================================================================================
+1. Never claim a feature works unless real code implements it.
+2. Never claim real-device Minecraft gameplay was tested if no physical ARM64
+   Android device or emulator is attached (`adb devices -l`). Clearly state what
+   was verified by build/tests vs what still needs device testing.
+3. Never invent APIs, create fake empty `.so` libraries, suppress JNI errors,
+   disable native library loading, or remove Minecraft functionality to hide a
+   crash.
+4. Never fabricate FPS, RAM, version, or compatibility telemetry.
+5. Never distribute or download copyrighted Minecraft APKs, bypass Xbox/Play
+   Store licensing, or implement cheats/exploits/packet manipulation/anti-cheat
+   bypasses.
+6. Never commit secrets, API keys, keystores (`*.jks`/`*.keystore`),
+   `google-services.json`, `local.properties`, or built `.apk` files to git.
+7. Respect every license and keep all copyright/attribution notices intact:
+   - Apache-2.0 (`LiteLDev/LeviLauncher-Android`, `LICENSE`, `NOTICE`)
+   - LGPL-3.0-or-later (`:pojav_controls`)
+   - MPL-2.0 (`worldtools` NBT / BinaryStream)
+   - BSD-3-Clause (`worldtools` LevelDB, Snappy, Zstd)
+   - MIT (`libHttpClient`)
+8. Do not blindly overwrite working launcher/Minecraft engine internals. Audit
+   first, preserve working code, and keep edits surgical and modular.
+9. Fix root causes proven by code inspection, bytecode (`javap`), ELF/symbol
+   checks (`readelf`/`nm`/`llvm-objdump`), or logcat—never guess speculatively.
+10. Keep a test-first release workflow: give the user the built APK for device
+    testing first, and only commit/tag/push publicly after explicit approval.
+
+================================================================================
+2. UPSTREAM FOUNDATION & ARCHITECTURE AUDIT (PHASE 1)
+================================================================================
+1. Clone `https://github.com/LiteLDev/LeviLauncher-Android` WITH recursive
+   submodules (`--recursive`), including:
+   - `app/src/main/cpp/preloader` (`LiteLDev/preloader-android`)
+   - `app/src/main/cpp/libHttpClient` (`microsoft/libHttpClient`)
+   Record the exact upstream commit hash (reference tested base: `b2be0e4`).
+2. Audit the entire repo before editing:
+   - Identify modules: `:app`, `:minecraft`, `:pojav_controls`
+   - Map `LauncherApplication` — NOTE: it lives in
+     `app/src/main/java/org/levimc/launcher/core/minecraft/Application.kt`
+     (there is NO `LauncherApplication.java` or `LauncherApplication.kt`;
+     do NOT create a duplicate Application class!).
+   - Map `MinecraftActivity.kt`, `MinecraftLauncher`, `GamePackageManager`,
+     `NativeBridgeHelper.kt`, `InbuiltOverlayManager.java`, `CrashReporter`,
+     `resources/preloader/preloader_signature_rules_source.json`, and
+     `minecraft/build.gradle.kts` (Kotlin DSL, NOT `.gradle`).
+   - Check prebuilt native binaries (`arm64-v8a`):
+     * `libgxcore.so` (prebuilt, closed source)
+     * `libinbuiltmods.so` (prebuilt, closed source)
+     * `libPlayFabMultiplayer.so` (prebuilt, closed source)
+   - Check `app/curseforge-debug-apikey.bin`: REMOVE it immediately so no
+     upstream key is redistributed.
+   - Produce a concise audit report + Flarial/Atlas conceptual feature
+     comparison (`docs/FEATURE_COMPARISON.md`) noting legal/supported Android
+     Bedrock mechanisms vs unsupported desktop-only memory hacks.
+
+================================================================================
+3. EXACT COMPATIBLE TOOLCHAIN & DEPENDENCY VERSIONS (DO NOT SKEW)
+================================================================================
+Lock these exact versions to prevent runtime crashes:
+- Gradle wrapper / AGP : `agp = "8.13.2"`
+- Kotlin               : `kotlin = "2.3.0"`
+- Java bytecode target : `JavaVersion.VERSION_21`
+- Android SDK          : `compileSdk = 36`, `targetSdk = 35`, `minSdk = 28`
+- Android NDK          : `ndkVersion = "28.2.13676358"` (r28c)
+- ABI filter           : `abiFilters 'arm64-v8a'`
+- CMake                : `3.22.1`, `-DANDROID_STL=c++_shared`
+- 16 KB page alignment : `-Wl,-z,max-page-size=16384` in BOTH CMake and Rust
+- Compose BOM          : `composeBom = "2025.05.00"`
+- Activity KTX/Compose : `activityKtx = "1.10.1"`, `activityCompose = "1.10.1"`
+- Lifecycle            : `lifecycle = "2.9.0"`, `lifecycleCompose = "2.9.0"`
+  (CRITICAL: Do NOT mix `activity-ktx 1.12+` or `lifecycle 2.10+` with
+   `composeBom 2025.05.00` — runtime skew crashes immediately on launch!)
+- Play Games Services  : `com.google.android.gms:play-services-games-v2:21.0.0`
+- Crash reporting      : `xcrash = "3.1.2"` + custom `AngelicCrashLogger`
+- Rust workspace       : edition `2021`, `resolver = "2"`
+  * `serde = { version = "1.0", features = ["derive"] }`
+  * `serde_json = "1.0"`
+  * `thiserror = "2.0"`
+  * `uuid = { version = "1.11", features = ["v4", "serde"] }`
+  * `jni = "0.21"`
+  * Release profile:
+    ```toml
+    [profile.release]
+    opt-level = "z"
+    lto = true
+    codegen-units = 1
+    strip = "symbols"
+    panic = "unwind"   # NEVER "abort" — prevents native SIGABRT across JNI!
+    ```
+- Make Firebase optional in `app/build.gradle`:
+  ```groovy
+  def hasGoogleServices = file('google-services.json').exists()
+  if (hasGoogleServices) {
+      apply plugin: 'com.google.gms.google-services'
+      apply plugin: 'com.google.firebase.crashlytics'
+  }
+  ```
+- Make Discord Social SDK optional in `app/build.gradle`:
+  ```groovy
+  if (file('libs/discord_partner_sdk.aar').exists()) {
+      implementation files('libs/discord_partner_sdk.aar')
+  }
+  ```
+  and pass `-DANGELIC_BUILD_DISCORD_STUB=OFF` if the AAR exists, otherwise
+  `-DANGELIC_BUILD_DISCORD_STUB=ON`.
+- Fix `getGitTag()` in `app/build.gradle` so dotted tags like `v.1.1.1` strip
+  the optional dot cleanly instead of producing `versionName ".1.1.1"`:
+  ```groovy
+  tag = parsed.replaceFirst(/^v\.?/, '')
+  ```
+
+================================================================================
+4. PROJECT STRUCTURE (CLEAN HYBRID ARCHITECTURE)
+================================================================================
+```text
+ANGELIC/
+├── app/
+│   ├── build.gradle
+│   └── src/
+│       ├── main/
+│       │   ├── AndroidManifest.xml
+│       │   ├── cpp/
+│       │   │   ├── CMakeLists.txt
+│       │   │   ├── discord_stub/              # Apache-2.0 ABI stub + real emutls.c.o
+│       │   │   │   ├── CMakeLists.txt
+│       │   │   │   └── discord_stub.c         # 536 Discord_* no-op ABI exports
+│       │   │   ├── preloader/                 # submodule: LiteLDev/preloader-android
+│       │   │   ├── libHttpClient/             # submodule: microsoft/libHttpClient
+│       │   │   └── worldtools/
+│       │   ├── jniLibs/arm64-v8a/
+│       │   │   ├── libangelic_core.so         # compiled from rust/
+│       │   │   ├── libgxcore.so               # UNMODIFIED upstream prebuilt
+│       │   │   ├── libinbuiltmods.so          # UNMODIFIED upstream prebuilt
+│       │   │   └── libPlayFabMultiplayer.so   # UNMODIFIED upstream prebuilt
+│       │   ├── java/
+│       │   │   ├── com/angelic/client/
+│       │   │   │   ├── AngelicSplashActivity.kt
+│       │   │   │   ├── AngelicMainActivity.kt
+│       │   │   │   ├── AngelicEmergencyCrashActivity.kt
+│       │   │   │   ├── overlay/AngelicInGameOverlays.kt
+│       │   │   │   ├── screens/
+│       │   │   │   │   ├── HomeAndAboutScreens.kt
+│       │   │   │   │   ├── ModulesScreen.kt
+│       │   │   │   │   ├── HudEditorScreen.kt
+│       │   │   │   │   ├── ProfilesScreen.kt
+│       │   │   │   │   └── SettingsScreen.kt
+│       │   │   │   └── theme/AngelicTheme.kt
+│       │   │   ├── com/angelic/core/
+│       │   │   │   ├── AngelicBridge.kt
+│       │   │   │   ├── AngelicCrashLogger.kt
+│       │   │   │   ├── AngelicModels.kt
+│       │   │   │   └── AngelicSync.kt
+│       │   │   └── org/levimc/launcher/...    # preserved engine + PlayGamesInitializer.kt
+│       │   └── res/
+│       └── test/java/...                      # JUnit unit tests (345+)
+├── minecraft/                                 # preserved Mojang/Xbox bridge (consumer-rules.pro keeps gms.games.**)
+├── pojav_controls/                            # LGPL-3.0-or-later virtual/KB+M controls
+├── rust/
+│   ├── Cargo.toml
+│   ├── angelic-config/                        # validated JSON config, atomic writes, backup recovery
+│   ├── angelic-modules/                       # 9-category registry, favorites, settings, compatibility tags
+│   ├── angelic-profiles/                      # CRUD, duplicate, default, import/export validation
+│   ├── angelic-performance/                   # real /proc/meminfo & session telemetry (never fabricated)
+│   ├── angelic-core/                          # AngelicEngine state + Action dispatcher + batched Snapshot
+│   └── angelic-android-bridge/                # JNI cdylib -> libangelic_core.so (catch_unwind on every fn)
+├── resources/
+│   ├── launcher/changelog.json
+│   ├── launcher/news.json
+│   └── preloader/preloader_signature_rules_source.json   # rev 7 incl. min "1.26.70.00"
+├── scripts/
+│   ├── apply_submodule_jni_guards.py          # idempotent CI patcher for preloader & libHttpClient
+│   └── validate_release_content.py            # JSON schema validation for changelog & news
+├── docs/                                      # ARCHITECTURE, BUILDING, FEATURES, FEATURE_COMPARISON, COMPATIBILITY
+└── .github/workflows/angelic-ci.yml           # automated Rust + Android tests, APKs & tagged GitHub Releases
+```
+
+================================================================================
+5. RUST CORE ENGINE & SAFE JNI BRIDGE
+================================================================================
+Build 6 crates compiled to `libangelic_core.so` (`cdylib`):
+1. `angelic-config`: serde schema, defaults, validation, atomic temp-file+rename
+   writes, automatic `.bak` recovery if JSON is corrupted.
+2. `angelic-modules`: 9 categories (`Combat`, `Movement`, `Player`, `Render`,
+   `World`, `Utility`, `HUD`, `Performance`, `Misc`). Clearly tag compatibility
+   (`supported`, `pack_required`, `version_sensitive`, `unsupported`). Only
+   enable real supported functionality—no fake gameplay toggles.
+3. `angelic-profiles`: create, rename, delete, duplicate, activate, set default,
+   auto-save, restore backup, validated JSON import/export.
+4. `angelic-performance`: read real device memory from `/proc/meminfo` and real
+   process uptime/session stats. Never hardcode fake FPS.
+5. `angelic-core`: central `AngelicEngine` exposing `init`, `snapshot`,
+   `dispatch_json`, and `performance_snapshot`.
+6. `angelic-android-bridge`:
+   - Export `nativeInit`, `nativeGetSnapshot`, `nativeDispatch`,
+     `nativeGetPerformanceJson`, `nativeShutdown` for `com.angelic.core.AngelicBridge`.
+   - Wrap EVERY entrypoint body in `std::panic::catch_unwind(AssertUnwindSafe(...))`
+     and return JSON `{"ok":false,"error":"..."}` on error/panic.
+   - In Kotlin `AngelicBridge.kt`, guard `System.loadLibrary("angelic_core")` and
+     every JNI method call against `Throwable` so UI never crashes if native
+     loading fails.
+   - Cross-compile command:
+     ```bash
+     NDK_BIN="$ANDROID_HOME/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin"
+     CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$NDK_BIN/aarch64-linux-android28-clang" \
+     CC_aarch64_linux_android="$NDK_BIN/aarch64-linux-android28-clang" \
+     AR_aarch64_linux_android="$NDK_BIN/llvm-ar" \
+     RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384" \
+     cargo build --manifest-path rust/Cargo.toml --package angelic-android-bridge \
+       --target aarch64-linux-android --release
+     cp rust/target/aarch64-linux-android/release/libangelic_core.so \
+       app/src/main/jniLibs/arm64-v8a/libangelic_core.so
+     ```
+
+================================================================================
+6. VISUAL IDENTITY, LANDSCAPE UI & IN-WORLD HUD EDITOR
+================================================================================
+- Theme: **Heavenly Dark Glass** (deep black, midnight navy, dark charcoal,
+  silver hairlines, soft violet `#7C5CFF` / lavender `#A78BFA`–`#E9D5FF` glow,
+  translucent frosted glass panels with hardware `RenderEffect` blur on API 31+
+  and lightweight translucent fallback on API 28–30). Optional Light theme.
+- Branding: Use supplied logo PNG for launcher icon (`mipmap`), splash emblem,
+  in-app logo, watermark, notification icon (`angelic_emblem`), and About page.
+  Remove all legacy LeviLauncher leaf icons and display strings.
+- Orientation: Lock `AngelicSplashActivity`, `AngelicMainActivity`, and
+  `AngelicEmergencyCrashActivity` to `android:screenOrientation="sensorLandscape"`
+  (verified in merged `AndroidManifest.xml`).
+- Opening animation (`AngelicSplashActivity`): winged crest reveal, pulsing halo
+  ring, drifting feather/starlight particles, metallic wordmark sheen sweep,
+  tap-to-skip, respects Performance Mode / reduced animations.
+- Navigation: `Home`, `Modules`, `HUD Editor`, `Profiles`, `Settings`, `About`.
+  Two-panel Settings (`General`, `Performance`, `Game`, `Theme`, `Account`,
+  `About`) on wide landscape screens, responsive single-panel fallback on narrow
+  screens.
+- Edge-to-edge: Use guarded `WindowCompat.setDecorFitsSystemWindows(window, false)`
+  inside `try/catch` instead of raw `enableEdgeToEdge()`.
+- **HUD Editor (CRITICAL — Flarial-style IN-WORLD ONLY):**
+  * Do NOT build a fake off-screen preview rectangle inside the launcher.
+  * Build the interactive editor inside `AngelicInGameOverlays.kt` rendered
+    directly over the live Minecraft world via `TYPE_APPLICATION_PANEL`:
+    - Floating `EDIT HUD` pill (or Mod Menu -> HUD Editor)
+    - Touch drag-and-drop positioning with alignment grid
+    - Scale, opacity, text-size, color swatches, visibility toggles
+    - Reset & Done buttons saving directly to Rust core via `AngelicBridge`
+  * Keep the launcher's `HudEditorScreen.kt` as a clean landscape companion with
+    visibility toggles and a `LAUNCH TO EDIT HUD` button.
+- Real in-game overlays: ANGELIC Watermark, Custom Crosshair (`cross`, `dot`,
+  `halo`, `diamond`), Session Timer, and live `/proc/meminfo` RAM telemetry.
+- Remove ALL LeviLauncher UI leaks/redirects:
+  * `MainActivity.onCreate()` forwards immediately to `AngelicMainActivity` and
+    calls `finish()` (bypassing legacy EULA & `LiteLDev` update dialog).
+  * Route `SplashActivity`, `BaseActivity` launch tab, `CrashActivity`,
+    `IntentHandler`, `InstanceShortcutManager`, `MinecraftProcessRestarter`,
+    and `AngelicEmergencyCrashActivity` directly to `AngelicMainActivity`.
+  * Replace any `"Classic UI"` button on Home with `"Mods"`.
+  * Update `NewsRepository`, `news.json`, `LauncherNewsMessagingService`,
+    `MsftAuthManager`, `VersionCatalog`, `InstanceBackupManager`
+    (`Downloads/ANGELIC/Backups`), and `strings*.xml` branding to ANGELIC.
+  * Fix `GithubReleaseUpdater.java`: skip `-unsigned` APKs, prefer
+    `ANGELIC_V1.apk`, parse version parts safely.
+
+================================================================================
+7. CRASH LOGGING & EMERGENCY RECOVERY (MOBILE STORAGE)
+================================================================================
+1. Create `AngelicCrashLogger.kt` and call `installEarly(this)` inside
+   `LauncherApplication.attachBaseContext(base)` (BEFORE any provider or init!).
+2. Automatically persist timestamped crash reports (`ANGELIC_crash_<ts>.txt`),
+   `ANGELIC_latest_crash.txt`, and startup breadcrumbs to:
+   - `Downloads/ANGELIC_Logs/` (uses MediaStore on Android 10+ — NO runtime
+     storage permission dialog required!)
+   - `Android/media/<pkg>/ANGELIC_Logs/`
+   - `Android/data/<pkg>/files/ANGELIC_Logs/`
+   - internal `files/ANGELIC_Logs/`
+3. Create zero-dependency `AngelicEmergencyCrashActivity.kt` in its own
+   `android:process=":crash"` using plain Android widgets (NO Compose, NO Rust
+   dependency) with Copy, Share, and Open Home buttons. Wire it into both
+   `AngelicCrashLogger` and `xCrash` (`CrashReporter`).
+4. Skip subsystem initialization inside `LauncherApplication.onCreate()` whenever
+   `Application.getProcessName().endsWith(":crash")`.
+5. Add a manual **"Save Log"** button under `About -> Maintenance & Diagnostics`.
+6. Move `PreloaderSignatureRulesManager.refreshOnLauncherStart()` onto a guarded
+   background daemon thread so network issues never stall or crash startup.
+
+================================================================================
+8. EVERY CRITICAL LAUNCH CRASH WE HIT — PREVENT ALL OF THESE UPFRONT!
+================================================================================
+
+TRAP #1 — Immediate Startup Crash (Compose / Activity / Lifecycle Skew)
+  Symptom : App closes immediately on open.
+  Cause   : `activity-ktx 1.12.2` / `lifecycle 2.10.0` conflicted with
+            `composeBom 2025.05.00`, plus Rust `panic = "abort"` and unguarded
+            `enableEdgeToEdge()`.
+  Fix     : Pin `activityKtx = "1.10.1"`, `activityCompose = "1.10.1"`,
+            `lifecycle = "2.9.0"`, `panic = "unwind"` + `catch_unwind`, guarded
+            `AngelicBridge`, guarded `WindowCompat.setDecorFitsSystemWindows`.
+
+TRAP #2 — `Failed to prepare libc++_shared.so` (Missing `libdiscord_partner_sdk.so`)
+  Symptom : Launch aborts while loading native image preparation (`libgxcore.so`).
+  Cause   : Upstream `libgxcore.so` declares `DT_NEEDED: libdiscord_partner_sdk.so`
+            (536 unversioned `Discord_*` symbols). Upstream CI fetches the
+            proprietary AAR with a private `DISCORD_SDK_TOKEN`.
+  Fix     : Add `app/src/main/cpp/discord_stub/` exporting all 536 no-op
+            `Discord_*` C symbols (Discord Rich Presence cleanly stays disabled
+            when `DISCORD_APPLICATION_ID=0` and no AAR exists). Surface real
+            `dlopen` errors in `NativeBridgeHelper.lastLoadError` and
+            `NativeImageGuard`.
+
+TRAP #3 — `UnsatisfiedLinkError: dlopen failed: cannot locate symbol "__emutls_get_address" referenced by libgxcore.so`
+  Symptom : `libgxcore.so` loads `libdiscord_partner_sdk.so` but fails resolving
+            `__emutls_get_address`.
+  Cause   : Prebuilt `libgxcore.so` needs unversioned LLVM emulated TLS runtime
+            symbol `__emutls_get_address` from compiler-rt.
+  Fix     : In `app/src/main/cpp/discord_stub/CMakeLists.txt`, locate NDK
+            `28.2.13676358`'s `libclang_rt.builtins-aarch64-android.a`, extract
+            the REAL `emutls.c.o` via `${CMAKE_AR} x`, mark it
+            `EXTERNAL_OBJECT TRUE GENERATED TRUE`, and link it into
+            `libdiscord_partner_sdk.so` with:
+              `LINK_FLAGS "-Wl,-z,max-page-size=16384 -Wl,-u,__emutls_get_address"`
+            DO NOT pass `--no-exclude-libs` to `ld.lld` (unknown argument error).
+            Verify strict per-library `DT_NEEDED` symbol closure = 0 missing,
+            18/18 `.so` files 16 KB aligned, and only ONE stripped
+            `libc++_shared.so` copy inside the APK.
+
+TRAP #4 — `UnsatisfiedLinkError: JNI_ERR returned from JNI_OnLoad in libgxcore.so`
+  Symptom : `libgxcore.so` loads cleanly with zero missing symbols, then returns
+            `JNI_ERR` (`-1`) from `JNI_OnLoad`.
+  Proven Root Cause (verified via AArch64 disassembly of `libgxcore.so`!):
+            `JNI_OnLoad` (`0x29b050`) -> `0x1a7654` -> `0x1aa83c` checks:
+            1) `/proc/self/cmdline` length == `0x13` (19 bytes) AND
+               `FNV1a-64 == 0xe3478b51a51fa9a3`
+            2) `ActivityThread.currentApplication().getPackageName()` length ==
+               `0x13` (19 bytes) AND `FNV1a-64 == 0xe3478b51a51fa9a3`
+            3) `FindClass("org/levimc/launcher/util/NativeBridgeHelper")` != NULL
+            `FNV1a-64("org.levimc.launcher") == 0xe3478b51a51fa9a3` (19 bytes)!
+            `"com.angelic.client"` is 18 bytes (`0xa382d8c937e8b49e`), so ANY
+            custom `applicationId` causes `JNI_ERR`!
+            There is NO APK signing-cert check inside `JNI_OnLoad`.
+  Fix     : Keep `applicationId "org.levimc.launcher"` in `app/build.gradle`
+            (with an explanatory comment) while keeping all visible branding
+            (`app_name`, icons, splash, UI, strings) as **ANGELIC**. Tell users
+            to uninstall any previously installed LeviLauncher first.
+
+TRAP #5 — `java.lang.IllegalStateException: PlayGamesSdk has not been initialized.`
+  Symptom : After `libgxcore.so` succeeds, `libminecraftpe.so` calls
+            `PlayGames.getAchievementsClient(activity)` through JNI and crashes.
+  Proven Root Cause (verified via `javap` on `play-services-games-v2-21.0.0`):
+            `AndroidManifest.xml` removed `PlayGamesInitProvider`, and neither
+            `Application.kt` (`LauncherApplication.onCreate()`) nor
+            `MinecraftActivity.kt` called `PlayGamesSdk.initialize(...)`.
+            Both `PlayGamesInitProvider.onCreate()` and
+            `PlayGamesSdk.initialize(context)` execute the exact same idempotent,
+            thread-safe `zzbw.zza(context)` (registers two
+            `ActivityLifecycleCallbacks`, launches `"initialize-shortcuts"`
+            background thread, sets `zzbw.zzb = true` with zero blocking network
+            I/O or GMS IPC). `PlayGames.getAchievementsClient(activity)` throws
+            `IllegalStateException` whenever `zzbw.zzb == false`.
+  Fix     : Keep `PlayGamesInitProvider` suppressed in `AndroidManifest.xml`
+            (with a comment explaining why) so broken-GMS devices cannot crash
+            before `Application.onCreate()`. Create a reusable, idempotent,
+            `Throwable`-guarded `PlayGamesInitializer.kt` (validating an
+            `Application` context, catching all `Throwable`, logging non-fatal
+            errors to `AngelicCrashLogger`, exposing `isInitialized()` /
+            `lastErrorMessage()`). Call `PlayGamesInitializer.ensureInitialized(this)`:
+            1) In `LauncherApplication.onCreate()` (inside `Application.kt`,
+               after the `:crash` check and `CrashReporter.init`).
+            2) In `MinecraftActivity.onCreate()` right before
+               `super.onCreate(savedInstanceState)` (logging ready/unavailable to
+               `LaunchTrace`).
+            Also keep `FirebaseInitProvider` removed (since Firebase is optional
+            and `NotificationListenerService` initializes its own named app).
+
+TRAP #6 — JNI Pending Java Exceptions in C++ Submodules + Lost Submodule Edits
+  Symptom : Calling subsequent JNI methods while a Java exception is pending
+            triggers ART JNI abort. Also, editing files inside git submodules
+            (`app/src/main/cpp/preloader` and `app/src/main/cpp/libHttpClient`)
+            is NOT tracked by the parent git repo, and `.gitignore` ignores
+            `*.patch`!
+  Fix     :
+            1) In `preloader/src/pl/runtime/JavaRuntime.cpp`
+               (`SetClipboardTextImpl`), guard `NewStringUTF`, `FindClass`,
+               `GetMethodID`, `GetStaticMethodID`, and `Call*Method` with
+               `!env->ExceptionCheck()` before executing each step, and clear
+               exceptions cleanly on failure.
+            2) In `libHttpClient/Source/Platform/Android/PlatformComponents_Android.cpp`,
+               check/clear exceptions after `NetworkObserver.Initialize`, and
+               in `~PlatformComponents_Android()` guard `jniEnv != nullptr`,
+               `networkObserverCleanup != nullptr`, and `ExceptionCheck()` /
+               `ExceptionClear()`.
+            3) Encode those exact edits in an idempotent Python script
+               `scripts/apply_submodule_jni_guards.py` (using exact unique
+               string matching + `ALREADY_PATCHED` check) and run it in GitHub
+               Actions right after `actions/checkout@v4` (`submodules: recursive`).
+               Dry-run it on both already-patched files AND fresh upstream files.
+
+TRAP #7 — Unit Test Trailing-Lambda Binding in Kotlin
+  Symptom : `runOnce("app") { ... }` failed to compile when `runOnce` had
+            `(target, initializer, onError = ...)`.
+  Fix     : Always pass named `initializer = { ... }` in tests (`PlayGamesInitializerTest.kt`).
+            Since this repo uses plain JUnit 4 (no Robolectric), factor pure
+            state-machine logic into an internal generic helper `runOnce<T>` so
+            JVM tests never hit Android `"Stub!"` exceptions.
+
+TRAP #8 — Minecraft 1.26.71.1 Version Handling
+  Verify  : `MinecraftVersion.java` parses `>= 26` version prefixes cleanly, and
+            `resources/preloader/preloader_signature_rules_source.json` (rev 7)
+            includes `min: "1.26.70.00"` signature rules.
+
+================================================================================
+9. VERIFICATION CHECKLIST (RUN BEFORE HANDING APK TO USER)
+================================================================================
+1. `python3 scripts/apply_submodule_jni_guards.py`   -> ALREADY_PATCHED / PATCHED
+2. `python3 scripts/validate_release_content.py`     -> Release content is valid
+3. `cargo test --workspace --manifest-path rust/Cargo.toml` -> 100% pass
+4. Cross-compile `libangelic_core.so` (`arm64-v8a`, 16 KB aligned)
+5. `./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug` -> BUILD SUCCESSFUL, 0 failed tests (345+)
+6. Copy `app/build/outputs/apk/debug/app-debug.apk` to `ANGELIC_V1.apk`
+7. `/opt/android-sdk/build-tools/35.0.0/zipalign -c 4 ANGELIC_V1.apk` -> OK
+8. `/opt/android-sdk/build-tools/35.0.0/aapt dump badging ANGELIC_V1.apk`:
+   - `package: name='org.levimc.launcher'`
+   - `application-label:'ANGELIC'`
+   - `launchable-activity: name='com.angelic.client.AngelicSplashActivity'`
+   - `native-code: 'arm64-v8a'`
+9. Inspect APK zip contents:
+   - `18` ARM64 `.so` libraries, all 16 KB aligned (`0x4000`)
+   - Exactly `1` stripped `libc++_shared.so` (no duplicates)
+   - `libgxcore.so` SHA-256 matches upstream (`26c73a5fdd71ae18becb316cf4f89aaf38e9db97508f89fec5bcef9e22303749`)
+   - `libdiscord_partner_sdk.so` exports all 536 `Discord_*` symbols + `__emutls_get_address`
+10. Print `sha256sum ANGELIC_V1.apk` and deliver the test APK FIRST.
+11. Clearly remind the user what was verified locally vs what still requires
+    real-device testing (`adb devices -l` check).
+
+================================================================================
+10. GITHUB ACTIONS CI/CD, REPO DISCOVERABILITY & PUBLISHING
+================================================================================
+After the user tests the APK and approves publishing:
+1. Create `.github/workflows/angelic-ci.yml`:
+   - Triggers: push to `main`, tags `v*`, pull requests to `main`, `workflow_dispatch`
+   - `permissions: contents: write`
+   - Steps: checkout (`submodules: recursive`) -> `python3 scripts/apply_submodule_jni_guards.py`
+     -> JDK 21 -> Rust stable + `aarch64-linux-android` -> Cargo cache ->
+     `cargo test --workspace` -> Android SDK (`platform-tools`, `build-tools;35.0.0`,
+     `platforms;android-36`, `cmake;3.22.1`) -> NDK `r28c` -> cross-compile
+     `libangelic_core.so` -> `python3 scripts/validate_release_content.py` ->
+     `./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease` ->
+     copy debug APK to `dist/ANGELIC_V1.apk` and unsigned release APK to
+     `dist/ANGELIC_V1-unsigned-release.apk` -> upload artifacts -> on `refs/tags/v*`
+     publish GitHub Release with `softprops/action-gh-release@v2` attaching both
+     APKs and auto-generated release notes.
+2. Update `CHANGELOG.md`, `resources/launcher/changelog.json`, `README.md`,
+   `docs/COMPATIBILITY.md`, `CONTRIBUTING.md` (mentioning Minecraft Bedrock &
+   Pocket Edition / MCPE Android launcher features, requirements, uninstalling
+   LeviLauncher first, honest limitations, Apache-2.0 attribution, and direct
+   `releases/latest` download link).
+3. Configure GitHub repository metadata for search discoverability:
+   - Clear description mentioning: Minecraft Bedrock & Pocket Edition (MCPE)
+     launcher and modular client for Android, dark-glass UI, Rust core, version
+     manager, in-world HUD editor, native mod support.
+   - Homepage: `https://github.com/<OWNER>/<REPO>/releases/latest`
+   - Topics (18): `minecraft`, `minecraft-bedrock`, `minecraft-bedrock-edition`,
+     `minecraft-pocket-edition`, `minecraft-pe`, `mcpe`, `minecraft-launcher`,
+     `minecraft-bedrock-launcher`, `minecraft-pe-launcher`, `mcpe-launcher`,
+     `minecraft-client`, `android`, `kotlin`, `rust`, `jetpack-compose`,
+     `mod-loader`, `hud-editor`, `arm64`.
+4. Commit cleanly (check `git status` — no APKs, secrets, or keystores), tag
+   your release (e.g. `v.1.1.1`), push `main` and the tag, set visibility to
+   `PUBLIC` if requested (`gh repo edit --visibility public --accept-visibility-change-consequences`),
+   watch CI with `gh run watch --exit-status`, and confirm the release attaches
+   `ANGELIC_V1.apk`.
+
+================================================================================
+11. QUICK TROUBLESHOOTING TABLE
+================================================================================
+- Crash immediately on open
+  -> Check Compose/Activity/Lifecycle versions (`2025.05.00` / `1.10.1` / `2.9.0`),
+     Rust `panic = "unwind"`, `Downloads/ANGELIC_Logs/ANGELIC_latest_crash.txt`.
+- `Failed to prepare libc++_shared.so`
+  -> Missing `libdiscord_partner_sdk.so` (`DT_NEEDED` of `libgxcore.so`). Verify
+     `-DANGELIC_BUILD_DISCORD_STUB=ON` built `libdiscord_partner_sdk.so`.
+- `cannot locate symbol "__emutls_get_address"`
+  -> Missing `emutls.c.o` from NDK `libclang_rt.builtins-aarch64-android.a` in
+     `libdiscord_partner_sdk.so` (`-Wl,-u,__emutls_get_address`).
+- `ld.lld: error: unknown argument '--no-exclude-libs'`
+  -> Remove `--no-exclude-libs`; use `-Wl,-z,max-page-size=16384 -Wl,-u,__emutls_get_address`.
+- `JNI_ERR returned from JNI_OnLoad in libgxcore.so`
+  -> `applicationId` is not `"org.levimc.launcher"` (19 bytes, `FNV1a-64 == 0xe3478b51a51fa9a3`),
+     or `org/levimc/launcher/util/NativeBridgeHelper` was renamed/removed.
+- `INSTALL_FAILED_UPDATE_INCOMPATIBLE` on phone
+  -> Uninstall existing LeviLauncher (different signing key, same `org.levimc.launcher`).
+- `IllegalStateException: PlayGamesSdk has not been initialized`
+  -> `PlayGamesInitializer.ensureInitialized(this)` missing from `Application.kt`
+     or `MinecraftActivity.onCreate()` before `super.onCreate(savedInstanceState)`.
+- `versionName` shows `".1.1.1"` instead of `"1.1.1"`
+  -> Change `getGitTag()` to `parsed.replaceFirst(/^v\.?/, '')`.
+- Submodule C++ fixes missing in GitHub Actions APKs
+  -> Ensure `scripts/apply_submodule_jni_guards.py` runs right after checkout.
+- `android_http_request.cpp` note
+  -> Upstream Microsoft `libHttpClient` HTTP wrappers lack `ExceptionCheck()`;
+     audit if HTTP crashes ever appear in logcat.
+
+<<<END MASTER PROMPT>>>
+
+
+--------------------------------------------------------------------------------
+PART 3: SUMMARY OF WHAT WE BUILT & LEARNED
+--------------------------------------------------------------------------------
+
+What we built in ANGELIC (v.1.1.1):
+  - Full Android Minecraft: Bedrock Edition / Pocket Edition (`arm64-v8a`)
+    launcher and modular client built on `LiteLDev/LeviLauncher-Android`
+    (`b2be0e4`, Apache-2.0) with all upstream credits preserved.
+  - 6-crate Rust core workspace (`libangelic_core.so`, 16 KB aligned,
+    `panic = "unwind"`, `catch_unwind` JNI guards).
+  - Heavenly Dark Glass landscape Jetpack Compose UI (`Home`, `Modules`,
+    `HUD Editor`, `Profiles`, `Settings`, `About`) + animated winged splash.
+  - Flarial-style live in-world HUD editor (`EDIT HUD` pill + Mod Menu toggle)
+    with real Android panel overlays (Watermark, Crosshair, Session Timer,
+    `/proc/meminfo` RAM telemetry).
+  - Automatic offline crash logger saving reports & breadcrumbs to
+    `Downloads/ANGELIC_Logs/` + `:crash` emergency recovery activity.
+  - Full MC `1.26.71.1` launch compatibility stack: `discord_stub` ABI shim with
+    real NDK `28.2` `emutls.c.o`, `org.levimc.launcher` `applicationId` fix for
+    `libgxcore.so` `JNI_OnLoad`, `PlayGamesInitializer` for `PlayGamesSdk`, and
+    reproducible C++ JNI pending-exception guards via
+    `scripts/apply_submodule_jni_guards.py`.
+  - Complete automated GitHub Actions CI/CD building Rust tests, ARM64 core,
+    Android unit tests (`345/345`), debug APK (`ANGELIC_V1.apk`), unsigned
+    release APK, and tagged GitHub Releases.
+
+Biggest lessons learned:
+  1. Never treat Minecraft Bedrock Android like Java Edition—prebuilt native
+     binaries (`libgxcore.so`, `libminecraftpe.so`) enforce strict package-name
+     hashes, ABI symbol tables (`emutls`), and Play Games SDK initialization
+     lifecycles.
+  2. When a crash happens in a closed-source `.so`, disassemble or inspect
+     bytecode (`llvm-objdump`, `readelf`, `javap`) before touching code—every
+     one of our hard crashes (`__emutls_get_address`, `JNI_ERR`, `PlayGamesSdk`)
+     had a single, provable root cause.
+  3. Always pin Compose BOM + Activity + Lifecycle versions together, wrap Rust
+     JNI entrypoints with `catch_unwind`, and install early crash logging to
+     `Downloads/` in `attachBaseContext()` before anything else runs.
+  4. Never rely on unversioned local edits inside git submodules—encode them as
+     an idempotent script executed by CI.
+  5. Always be transparent about ABI shims, real-device testing gaps, and
+     unsupported memory-hack features.
+
+Happy building! — Antigravity
