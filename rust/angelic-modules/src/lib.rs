@@ -696,13 +696,65 @@ fn builtin_definitions() -> Vec<ModuleDefinition> {
             settings: vec![],
         },
         ModuleDefinition {
-            id: "chick_pet".into(),
-            name: "Screen Companion".into(),
-            description: "Optional playful animated companion overlay from LeviLauncher.".into(),
+            id: "clock_hud".into(),
+            name: "Clock HUD".into(),
+            description: "Shows the real device clock time as a lightweight overlay.".into(),
             category: ModuleCategory::Miscellaneous,
             compatibility: CompatibilityStatus::Supported,
-            compatibility_note: "Pure overlay animation.".into(),
-            backend: "inbuilt_overlay".into(),
+            compatibility_note: "Uses Android system clock directly inside AngelicInGameOverlays.".into(),
+            backend: "angelic_core".into(),
+            default_enabled: false,
+            settings: vec![
+                ModuleSettingSpec {
+                    key: "use_24h".into(),
+                    label: "24-Hour Format".into(),
+                    description: "Display time in 24-hour format instead of 12-hour AM/PM.".into(),
+                    default_value: SettingValue::Bool(true),
+                    min: None,
+                    max: None,
+                    choices: vec![],
+                },
+                ModuleSettingSpec {
+                    key: "show_seconds".into(),
+                    label: "Show Seconds".into(),
+                    description: "Include seconds in the clock display.".into(),
+                    default_value: SettingValue::Bool(false),
+                    min: None,
+                    max: None,
+                    choices: vec![],
+                },
+            ],
+        },
+        ModuleDefinition {
+            id: "direction_hud".into(),
+            name: "Direction HUD".into(),
+            description: "Device compass heading overlay (requires magnetometer/rotation sensor).".into(),
+            category: ModuleCategory::Hud,
+            compatibility: CompatibilityStatus::Supported,
+            compatibility_note: "Uses Android SensorManager heading when hardware sensor is available.".into(),
+            backend: "angelic_core".into(),
+            default_enabled: false,
+            settings: vec![],
+        },
+        ModuleDefinition {
+            id: "player_info".into(),
+            name: "Player Info HUD".into(),
+            description: "Displays active Xbox gamertag (when signed in) and session uptime.".into(),
+            category: ModuleCategory::Player,
+            compatibility: CompatibilityStatus::Supported,
+            compatibility_note: "Reads real MsftAccountStore session only; never fabricates account data.".into(),
+            backend: "angelic_core".into(),
+            default_enabled: false,
+            settings: vec![],
+        },
+        ModuleDefinition {
+            id: "screenshot_mode".into(),
+            name: "Screenshot Mode".into(),
+            description: "Temporarily hides ANGELIC HUD overlays for clean screenshots.".into(),
+            category: ModuleCategory::Miscellaneous,
+            compatibility: CompatibilityStatus::Supported,
+            compatibility_note: "Pure overlay visibility toggle inside AngelicInGameOverlays.".into(),
+            backend: "angelic_core".into(),
             default_enabled: false,
             settings: vec![],
         },
@@ -743,5 +795,16 @@ mod tests {
         assert_eq!(reg.search("cross", None, false).len(), 1);
         assert_eq!(reg.search("", Some(ModuleCategory::Render), false).len(), 2);
         assert_eq!(reg.search("", None, true).len(), 1);
+    }
+
+    #[test]
+    fn chick_pet_removed_and_v2_modules_present() {
+        let reg = ModuleRegistry::new();
+        assert!(!reg.definitions().iter().any(|m| m.id == "chick_pet"));
+        for expected in ["clock_hud", "direction_hud", "player_info", "screenshot_mode"] {
+            let found = reg.definitions().iter().find(|m| m.id == expected);
+            assert!(found.is_some(), "missing v2 module {expected}");
+            assert_eq!(found.unwrap().compatibility, CompatibilityStatus::Supported);
+        }
     }
 }

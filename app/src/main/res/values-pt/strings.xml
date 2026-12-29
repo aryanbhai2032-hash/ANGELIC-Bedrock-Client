@@ -646,8 +646,6 @@
     <string name="mod_config_hide_launcher_hud">Ocultar também o HUD e os botões flutuantes do launcher</string>
     <string name="inbuilt_mod_autosprint">Corrida automática</string>
     <string name="inbuilt_mod_autosprint_desc">Ligar/desligar a corrida automática</string>
-    <string name="inbuilt_mod_chick_pet">Pintinho de estimação</string>
-    <string name="inbuilt_mod_chick_pet_desc">Um pintinho pixelado que anda e corre ao ser tocado!</string>
     <string name="inbuilt_mod_zoom">Zoom</string>
     <string name="inbuilt_mod_zoom_desc">Segure para dar zoom, estilo OptiFine</string>
     <string name="zoom_level_label">Nível de Zoom:</string>

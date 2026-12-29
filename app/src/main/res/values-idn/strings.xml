@@ -646,8 +646,6 @@
     <string name="mod_config_hide_launcher_hud">Sembunyikan juga HUD launcher dan tombol overlay</string>
     <string name="inbuilt_mod_autosprint">Lari otomatis</string>
     <string name="inbuilt_mod_autosprint_desc">Aktifkan/nonaktifkan lari cepat</string>
-    <string name="inbuilt_mod_chick_pet">Anak ayam peliharaan</string>
-    <string name="inbuilt_mod_chick_pet_desc">Seekor anak ayam piksel yang lucu yang bisa berjalan, tidur, dan berlari saat disentuh!</string>
     <string name="inbuilt_mod_zoom">Zoom</string>
     <string name="inbuilt_mod_zoom_desc">Tahan untuk memperbesar, seperti zoom OptiFine</string>
     <string name="zoom_level_label">Tingkat Zoom:</string>

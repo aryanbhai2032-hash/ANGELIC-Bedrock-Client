@@ -50,7 +50,6 @@ public class InbuiltOverlayManager {
     private volatile boolean hotbarTrackingEnabled;
     private boolean moreButtonsEditorOpen;
     private final Map<String, Integer> modPositionMap = new HashMap<>();
-    private ChickPetOverlay chickPetOverlay;
     private ZoomOverlay zoomOverlay;
     private SnaplookOverlay snaplookOverlay;
     private GyroOverlay gyroOverlay;
@@ -182,7 +181,6 @@ public class InbuiltOverlayManager {
         modActiveStates.put(ModIds.CAMERA_PERSPECTIVE, false);
         modActiveStates.put(ModIds.TOGGLE_HUD, false);
         modActiveStates.put(ModIds.AUTO_SPRINT, false);
-        modActiveStates.put(ModIds.CHICK_PET, false);
         modActiveStates.put(ModIds.ZOOM, false);
         modActiveStates.put(ModIds.FPS_DISPLAY, false);
         modActiveStates.put(ModIds.FPS_UNLOCKER, false);
@@ -219,7 +217,6 @@ public class InbuiltOverlayManager {
         restorePersistedInbuiltModState(manager, ModIds.CAMERA_PERSPECTIVE);
         restorePersistedInbuiltModState(manager, ModIds.TOGGLE_HUD);
         restorePersistedInbuiltModState(manager, ModIds.AUTO_SPRINT);
-        restorePersistedInbuiltModState(manager, ModIds.CHICK_PET);
         restorePersistedInbuiltModState(manager, ModIds.ZOOM);
         restorePersistedInbuiltModState(manager, ModIds.FPS_DISPLAY);
         restorePersistedInbuiltModState(manager, ModIds.FPS_UNLOCKER);
@@ -342,12 +339,6 @@ public class InbuiltOverlayManager {
                 overlays.add(sprint);
                 modOverlayMap.put(modId, sprint);
                 break;
-            case ModIds.CHICK_PET:
-                if (chickPetOverlay == null) {
-                    chickPetOverlay = new ChickPetOverlay(activity);
-                    chickPetOverlay.show();
-                }
-                break;
             case ModIds.ZOOM:
                 zoomOverlay = (ZoomOverlay) getKeybindController(ModIds.ZOOM);
                 zoomOverlay.show(savedX, savedY);
@@ -412,13 +403,6 @@ public class InbuiltOverlayManager {
                     activity instanceof PojavControlsHost ? (PojavControlsHost) activity : null,
                     false);
             PojavControlsMod.setEnabled(false);
-            return;
-        }
-        if (modId.equals(ModIds.CHICK_PET)) {
-            if (chickPetOverlay != null) {
-                chickPetOverlay.hide();
-                chickPetOverlay = null;
-            }
             return;
         }
         
@@ -757,10 +741,6 @@ public class InbuiltOverlayManager {
         PojavControls.setHudVisible(true);
         LogcatOverlayManager logcatManager = LogcatOverlayManager.getInstance();
         if (logcatManager != null) logcatManager.setGameHudHidden(false);
-        if (chickPetOverlay != null) {
-            chickPetOverlay.hide();
-            chickPetOverlay = null;
-        }
         if (zoomOverlay != null) {
             zoomOverlay.hide();
             zoomOverlay = null;
@@ -1183,7 +1163,6 @@ public class InbuiltOverlayManager {
         if (hudOverlay != null) hudOverlay.setRuntimeActive(active);
         if (fpsDisplayOverlay != null) fpsDisplayOverlay.setRuntimeActive(active);
         if (cpsDisplayOverlay != null) cpsDisplayOverlay.setRuntimeActive(active);
-        if (chickPetOverlay != null) chickPetOverlay.setRuntimeActive(active);
         if (gyroOverlay != null) gyroOverlay.setRuntimeActive(active);
         if (!active) {
             runtimeHandler.removeCallbacks(runtimeUpdate);
@@ -1240,7 +1219,6 @@ public class InbuiltOverlayManager {
         }
         stateHash = 31L * stateHash + (fpsDisplayOverlay == null ? 0L : System.identityHashCode(fpsDisplayOverlay));
         stateHash = 31L * stateHash + (cpsDisplayOverlay == null ? 0L : System.identityHashCode(cpsDisplayOverlay));
-        stateHash = 31L * stateHash + (chickPetOverlay == null ? 0L : System.identityHashCode(chickPetOverlay));
         stateHash = 31L * stateHash + (modMenuButton == null ? 0L : System.identityHashCode(modMenuButton));
         stateHash = 31L * stateHash + (hudOverlay == null ? 0L : System.identityHashCode(hudOverlay));
         if (stateHash == lastVisibilityStateHash) return;
@@ -1284,13 +1262,6 @@ public class InbuiltOverlayManager {
                         overlay.overlayView.setVisibility(visibility);
                     }
                 }
-            }
-
-            if (chickPetOverlay != null) {
-                int visibility = !hideLauncherOverlays && (inbuiltVisible || manager.isOverlayShowEverywhere(ModIds.CHICK_PET))
-                        ? android.view.View.VISIBLE
-                        : android.view.View.GONE;
-                chickPetOverlay.setVisibility(visibility);
             }
 
             if (fpsDisplayOverlay != null) {

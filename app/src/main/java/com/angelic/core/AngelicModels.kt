@@ -67,12 +67,16 @@ data class GameConfig(
 )
 
 data class ThemeConfig(
-    val mode: String = "heavenly_dark_glass",
-    @SerializedName("accent_hex") val accentHex: String = "#A78BFA",
-    @SerializedName("glow_intensity") val glowIntensity: Float = 0.72f,
-    @SerializedName("panel_opacity") val panelOpacity: Float = 0.72f,
+    val mode: String = "cosmic_bloom",
+    @SerializedName("accent_hex") val accentHex: String = "#803BFF",
+    @SerializedName("glow_intensity") val glowIntensity: Float = 0.78f,
+    @SerializedName("panel_opacity") val panelOpacity: Float = 0.86f,
     @SerializedName("animation_intensity") val animationIntensity: Float = 0.85f,
-    @SerializedName("background_style") val backgroundStyle: String = "angelic_moonlight"
+    @SerializedName("border_intensity") val borderIntensity: Float = 0.78f,
+    @SerializedName("orb_size_dp") val orbSizeDp: Int = 56,
+    @SerializedName("orb_opacity") val orbOpacity: Int = 95,
+    @SerializedName("orb_glow") val orbGlow: Boolean = true,
+    @SerializedName("background_style") val backgroundStyle: String = "cosmic_bloom"
 )
 
 data class AccountConfig(

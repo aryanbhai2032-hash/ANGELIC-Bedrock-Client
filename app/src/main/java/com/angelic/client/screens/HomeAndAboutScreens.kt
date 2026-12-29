@@ -69,10 +69,10 @@ fun HomeScreen(
                         .widthIn(max = 260.dp)
                 )
                 Text(
-                    text = "Minecraft Bedrock Client  •  v${BuildConfig.VERSION_NAME}",
-                    color = p.textSecondary,
-                    fontSize = 12.sp,
-                    letterSpacing = 0.8.sp,
+                    text = "Minecraft Bedrock Client  •  v${BuildConfig.VERSION_NAME}  •  COSMIC BLOOM",
+                    color = p.accentBright,
+                    fontSize = 11.5.sp,
+                    letterSpacing = 0.9.sp,
                     modifier = Modifier.padding(start = 6.dp)
                 )
             }
@@ -102,12 +102,10 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Image(
-                        painter = painterResource(R.drawable.angelic_logo),
-                        contentDescription = "ANGELIC Logo",
-                        modifier = Modifier
-                            .size(62.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .border(1.dp, p.silverBorder, RoundedCornerShape(16.dp))
+                        painter = painterResource(R.drawable.angelic_cosmic_orb_tight),
+                        contentDescription = "ANGELIC Cosmic Orb",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(66.dp)
                     )
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(

@@ -521,7 +521,7 @@ public class ModMenuOverlay {
         
         adapter = new ModMenuAdapter();
         adapter.setCompactMode(compactMode);
-        modsLayoutManager = new GridLayoutManager(activity, compactMode ? 1 : 4);
+        modsLayoutManager = new GridLayoutManager(activity, compactMode ? 1 : 2);
         modsLayoutManager.setSpanSizeLookup(new GridLayoutManager.SpanSizeLookup() {
             @Override
             public int getSpanSize(int position) {
@@ -599,8 +599,7 @@ public class ModMenuOverlay {
         int keyCode = InbuiltModManager.getInstance(activity).getModMenuKeybind();
         if (keyCode == KeyEvent.KEYCODE_UNKNOWN) {
             modMenuKeybindValue.setText(R.string.mod_menu_keybind_unbound);
-            TextView footer = overlayView.findViewById(R.id.menu_sidebar_footer);
-            if (footer != null) footer.setText(activity.getString(R.string.mw_shortcut_hint, modMenuKeybindValue.getText()));
+            updatePlayerFooter(overlayView.findViewById(R.id.menu_sidebar_footer));
             return;
         }
         String keyLabel = KeyEvent.keyCodeToString(keyCode);
@@ -608,8 +607,7 @@ public class ModMenuOverlay {
             keyLabel = keyLabel.substring(8);
         }
         modMenuKeybindValue.setText(keyLabel == null ? "" : keyLabel.replace('_', ' '));
-        TextView footer = overlayView.findViewById(R.id.menu_sidebar_footer);
-        if (footer != null) footer.setText(activity.getString(R.string.mw_shortcut_hint, modMenuKeybindValue.getText()));
+        updatePlayerFooter(overlayView.findViewById(R.id.menu_sidebar_footer));
     }
 
     private void showModMenuKeybindDialog() {
@@ -1174,24 +1172,24 @@ public class ModMenuOverlay {
 
     private void updateFilterButton(TextView view, boolean selected) {
         if (view == null) return;
-        view.setTextColor(selected ? theme.text : theme.secondary);
+        view.setTextColor(selected ? Color.WHITE : theme.secondary);
         view.setAlpha(1f);
         view.setSelected(selected);
-        view.setBackground(theme.touch(selected ? theme.selected : Color.TRANSPARENT, 6, false));
+        view.setBackground(selected ? theme.glowPill(16) : theme.touch(ModMenuTheme.withAlpha(theme.raised, 200), 16, true));
     }
 
     private void updateNavigationItem(TextView fullView, ImageButton compactView, boolean selected) {
-        int color = selected ? theme.text : theme.secondary;
+        int color = selected ? Color.WHITE : theme.secondary;
         if (fullView != null) {
             fullView.setTextColor(color);
             fullView.setAlpha(1f);
             fullView.setSelected(selected);
-            fullView.setCompoundDrawableTintList(ColorStateList.valueOf(selected ? theme.accent : theme.secondary));
-            fullView.setBackground(theme.touch(selected ? theme.selected : Color.TRANSPARENT, 6, false));
+            fullView.setCompoundDrawableTintList(ColorStateList.valueOf(selected ? Color.WHITE : theme.lavender));
+            fullView.setBackground(selected ? theme.glowPill(14) : theme.touch(Color.TRANSPARENT, 14, false));
         }
         if (compactView != null) {
-            compactView.setImageTintList(ColorStateList.valueOf(selected ? theme.text : theme.secondary));
-            compactView.setBackground(theme.touch(selected ? theme.selected : Color.TRANSPARENT, 6, false));
+            compactView.setImageTintList(ColorStateList.valueOf(selected ? Color.WHITE : theme.secondary));
+            compactView.setBackground(selected ? theme.glowPill(12) : theme.touch(Color.TRANSPARENT, 12, false));
         }
     }
 
@@ -1313,41 +1311,46 @@ public class ModMenuOverlay {
         androidx.cardview.widget.CardView card = (androidx.cardview.widget.CardView) menuContainer;
         card.setCardBackgroundColor(Color.TRANSPARENT);
         card.setRadius(dp(theme.radius));
-        card.setCardElevation(dp(10));
+        card.setCardElevation(dp(14));
         card.setClipToOutline(true);
         ModMenuSurface surface = overlayView.findViewById(R.id.mod_menu_surface);
         surface.setRadius(dp(theme.radius));
+        surface.setCosmicColors(theme.primary, theme.accentSecondary, theme.accentMagenta, theme.glowIntensity, theme.borderIntensity);
         applyMenuOpacity();
-        overlayView.setBackgroundColor(Color.argb(Math.round(preferences.dim() * 2.55f), 0, 0, 0));
+        overlayView.setBackgroundColor(Color.argb(Math.round(preferences.dim() * 2.55f), 4, 2, 10));
         ((TextView) overlayView.findViewById(R.id.menu_page_title)).setTextColor(theme.text);
         ((TextView) overlayView.findViewById(R.id.config_title)).setTextColor(theme.text);
         searchInput.setTextColor(theme.text);
         searchInput.setHintTextColor(theme.secondary);
-        overlayView.findViewById(R.id.search_container).setBackground(theme.shape(theme.raised, 6, true));
+        overlayView.findViewById(R.id.search_container).setBackground(theme.shape(ModMenuTheme.withAlpha(theme.raised, 215), 14, true));
         for (int id : new int[]{R.id.btn_close_menu, R.id.btn_clear_search, R.id.btn_back_to_modules,
                 R.id.menu_resize_handle, R.id.btn_menu_search, R.id.btn_menu_compact}) {
             ImageButton button = overlayView.findViewById(id);
             button.setBackgroundTintList(null);
             button.setImageTintList(ColorStateList.valueOf(theme.secondary));
-            button.setBackground(theme.touch(Color.TRANSPARENT, 5, false));
+            button.setBackground(theme.touch(Color.TRANSPARENT, 8, false));
         }
         ViewGroup search = overlayView.findViewById(R.id.search_container);
-        ((android.widget.ImageView) search.getChildAt(0)).setImageTintList(ColorStateList.valueOf(theme.secondary));
+        ((android.widget.ImageView) search.getChildAt(0)).setImageTintList(ColorStateList.valueOf(theme.lavender));
         android.widget.ImageView logo = (android.widget.ImageView) modMenuLogo;
         logo.setImageTintList(null);
-        logo.setImageResource(R.drawable.angelic_emblem);
-        logo.setBackground(theme.shape(Color.WHITE, 7, false));
+        logo.setImageResource(R.drawable.angelic_cosmic_orb_tight);
+        logo.setBackground(null);
         ViewGroup brand = overlayView.findViewById(R.id.menu_brand_labels);
         ((TextView) brand.getChildAt(0)).setTextColor(theme.text);
-        ((TextView) brand.getChildAt(1)).setTextColor(theme.secondary);
+        ((TextView) brand.getChildAt(1)).setTextColor(theme.lavender);
         ((TextView) overlayView.findViewById(R.id.menu_navigation_label)).setTextColor(theme.secondary);
-        ((TextView) overlayView.findViewById(R.id.menu_sidebar_footer)).setTextColor(theme.secondary);
-        overlayView.findViewById(R.id.menu_sidebar_border).setBackgroundColor(theme.outline);
-        overlayView.findViewById(R.id.menu_header_border).setBackgroundColor(theme.outline);
+        TextView footer = overlayView.findViewById(R.id.menu_sidebar_footer);
+        footer.setTextColor(theme.text);
+        footer.setBackground(theme.shape(ModMenuTheme.withAlpha(theme.raised, 210), 10, true));
+        footer.setPadding(dp(8), dp(4), dp(8), dp(4));
+        updatePlayerFooter(footer);
+        overlayView.findViewById(R.id.menu_sidebar_border).setBackgroundColor(ModMenuTheme.withAlpha(theme.outline, 130));
+        overlayView.findViewById(R.id.menu_header_border).setBackgroundColor(ModMenuTheme.withAlpha(theme.outline, 130));
         emptyStateText.setTextColor(theme.secondary);
         ((android.widget.ImageView) ((ViewGroup) emptyState).getChildAt(0)).setImageTintList(ColorStateList.valueOf(theme.secondary));
         theme.button(overlayView.findViewById(R.id.menu_clear_filters), false);
-        compactFilterSelector.setBackground(theme.touch(theme.buttonColor, 6, true));
+        compactFilterSelector.setBackground(theme.touch(theme.buttonColor, 12, true));
         compactFilterSelector.setCompoundDrawableTintList(ColorStateList.valueOf(theme.secondary));
         moduleCountText.setTextColor(theme.secondary);
         compactModuleCount.setTextColor(theme.secondary);
@@ -1356,7 +1359,7 @@ public class ModMenuOverlay {
         ((androidx.cardview.widget.CardView) hud).setCardBackgroundColor(theme.raised);
         theme.controls(hud);
         View handle = overlayView.findViewById(R.id.hud_editor_drag_handle);
-        handle.setBackground(theme.touch(theme.selected, 6, false));
+        handle.setBackground(theme.touch(theme.selected, 8, false));
         ((android.widget.ImageView) ((ViewGroup) handle).getChildAt(0)).setImageTintList(ColorStateList.valueOf(theme.secondary));
         for (int id : new int[]{R.id.btn_hud_save, R.id.btn_hud_reset, R.id.btn_hud_cancel}) {
             ImageButton button = overlayView.findViewById(id);
@@ -1365,6 +1368,28 @@ public class ModMenuOverlay {
             button.setBackground(theme.touch(Color.TRANSPARENT, 6, false));
         }
         if (adapter != null) adapter.refreshTheme();
+    }
+
+    private void updatePlayerFooter(TextView footer) {
+        if (footer == null) return;
+        try {
+            java.util.List<org.levimc.launcher.core.auth.MsftAccountStore.MsftAccount> accounts =
+                    org.levimc.launcher.core.auth.MsftAccountStore.list(activity);
+            org.levimc.launcher.core.auth.MsftAccountStore.MsftAccount active = null;
+            for (org.levimc.launcher.core.auth.MsftAccountStore.MsftAccount acc : accounts) {
+                if (acc.active) { active = acc; break; }
+            }
+            if (active == null && !accounts.isEmpty()) active = accounts.get(0);
+            if (active != null && active.xboxGamertag != null && !active.xboxGamertag.trim().isEmpty()) {
+                footer.setText("● " + active.xboxGamertag.trim());
+                return;
+            }
+            if (active != null && active.minecraftUsername != null && !active.minecraftUsername.trim().isEmpty()) {
+                footer.setText("● " + active.minecraftUsername.trim());
+                return;
+            }
+        } catch (Throwable ignored) {}
+        footer.setText("○ Offline Player");
     }
 
     private void applyLiveAppearance(String key) {
@@ -1382,12 +1407,19 @@ public class ModMenuOverlay {
         } else if ("element_radius".equals(key)) {
             theme = new ModMenuTheme(menuContext);
             roundElements(overlayView, dp(theme.corner));
+        } else if ("glow_intensity".equals(key) || "border_intensity".equals(key)) {
+            theme = new ModMenuTheme(menuContext);
+            ModMenuSurface surface = overlayView.findViewById(R.id.mod_menu_surface);
+            surface.setCosmicColors(theme.primary, theme.accentSecondary, theme.accentMagenta, theme.glowIntensity, theme.borderIntensity);
+            applyMenuOpacity();
+            if (adapter != null) adapter.refreshTheme();
+            if (callback != null) callback.onButtonOpacityChanged(InbuiltModManager.getInstance(activity).getModMenuButtonOpacity());
+        } else if ("orb_glow".equals(key) || "animation_speed".equals(key) || "button_size".equals(key)) {
+            if (callback != null) callback.onButtonOpacityChanged(InbuiltModManager.getInstance(activity).getModMenuButtonOpacity());
         } else if ("width".equals(key) || "list_width".equals(key) || "height".equals(key)) {
             updateMenuGeometry();
         } else if ("dim".equals(key)) {
-            overlayView.setBackgroundColor(Color.argb(Math.round(preferences.dim() * 2.55f), 0, 0, 0));
-        } else if ("button_size".equals(key)) {
-            if (callback != null) callback.onButtonOpacityChanged(InbuiltModManager.getInstance(activity).getModMenuButtonOpacity());
+            overlayView.setBackgroundColor(Color.argb(Math.round(preferences.dim() * 2.55f), 4, 2, 10));
         } else if (key.startsWith("notification_")) {
             notificationManager.refreshAppearance();
         }

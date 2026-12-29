@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - "feat/**"
     tags:
       - "v*"
   pull_request:
@@ -82,22 +83,22 @@ jobs:
           chmod +x ./gradlew
           ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/ANGELIC_V1.apk
-          cp app/build/outputs/apk/release/app-release-unsigned.apk dist/ANGELIC_V1-unsigned-release.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/ANGELIC_V2.apk
+          cp app/build/outputs/apk/release/app-release-unsigned.apk dist/ANGELIC_V2-unsigned-release.apk
           cp "prompt for making this app by your self by Antigravity.txt" dist/Promt_To_Make_By_Antigravity.txt
           ls -lh dist/
 
-      - name: Upload ANGELIC_V1.apk
+      - name: Upload ANGELIC_V2.apk
         uses: actions/upload-artifact@v4
         with:
-          name: ANGELIC_V1-apk
-          path: dist/ANGELIC_V1.apk
+          name: ANGELIC_V2-apk
+          path: dist/ANGELIC_V2.apk
 
       - name: Upload Release APK (unsigned)
         uses: actions/upload-artifact@v4
         with:
-          name: ANGELIC_V1-unsigned-release-apk
-          path: dist/ANGELIC_V1-unsigned-release.apk
+          name: ANGELIC_V2-unsigned-release-apk
+          path: dist/ANGELIC_V2-unsigned-release.apk
 
       - name: Create GitHub Release on tag
         if: startsWith(github.ref, 'refs/tags/v')
@@ -105,8 +106,8 @@ jobs:
         with:
           name: ANGELIC ${{ github.ref_name }}
           files: |
-            dist/ANGELIC_V1.apk
-            dist/ANGELIC_V1-unsigned-release.apk
+            dist/ANGELIC_V2.apk
+            dist/ANGELIC_V2-unsigned-release.apk
             dist/Promt_To_Make_By_Antigravity.txt
           generate_release_notes: true
         env:

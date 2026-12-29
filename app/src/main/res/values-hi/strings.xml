@@ -646,8 +646,6 @@
     <string name="mod_config_hide_launcher_hud">लॉन्चर HUD और ओवरले बटन भी छिपाएँ</string>
     <string name="inbuilt_mod_autosprint">अपने आप दौड़ें</string>
     <string name="inbuilt_mod_autosprint_desc">स्प्रिंट चालू/बंद टॉगल करें</string>
-    <string name="inbuilt_mod_chick_pet">पालतू चूज़ा</string>
-    <string name="inbuilt_mod_chick_pet_desc">एक प्यारा पिक्सेल चूजा जो चलता है, सोता है, और छूने पर भागता है!</string>
     <string name="inbuilt_mod_zoom">ज़ूम</string>
     <string name="inbuilt_mod_zoom_desc">ज़ूम इन करने के लिए दबाए रखें, OptiFine ज़ूम की तरह</string>
     <string name="zoom_level_label">ज़ूम स्तर:</string>

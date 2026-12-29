@@ -646,8 +646,6 @@
     <string name="mod_config_hide_launcher_hud">Ocultar también el HUD y los botones superpuestos del launcher</string>
     <string name="inbuilt_mod_autosprint">Esprint automático</string>
     <string name="inbuilt_mod_autosprint_desc">Activar/desactivar el sprint automático</string>
-    <string name="inbuilt_mod_chick_pet">Pollito mascota</string>
-    <string name="inbuilt_mod_chick_pet_desc">¡Un lindo pollito pixelado que camina, duerme y corre al tocarlo!</string>
     <string name="inbuilt_mod_zoom">Zoom</string>
     <string name="inbuilt_mod_zoom_desc">Mantén pulsado para hacer zoom, tipo OptiFine</string>
     <string name="zoom_level_label">Nivel de Zoom:</string>

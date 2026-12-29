@@ -50,8 +50,7 @@ object AngelicSync {
         "pojav_controls" to ModIds.POJAV_CONTROLS,
         "camera_perspective" to ModIds.CAMERA_PERSPECTIVE,
         "quick_drop" to ModIds.QUICK_DROP,
-        "toggle_hud" to ModIds.TOGGLE_HUD,
-        "chick_pet" to ModIds.CHICK_PET
+        "toggle_hud" to ModIds.TOGGLE_HUD
     )
 
     fun syncSnapshotToLauncher(context: Context, snapshot: EngineSnapshot) {
@@ -80,7 +79,24 @@ object AngelicSync {
         imm.setPauseMenuOnly(cfg.game.pauseMenuOnlyModMenu)
         imm.setLauncherHudHideEnabled(cfg.game.hideLauncherHudInMenus)
         imm.setModMenuOpacity(cfg.game.modMenuOpacity)
-        imm.setModMenuButtonOpacity(cfg.game.modMenuButtonOpacity)
+        imm.setModMenuButtonOpacity(cfg.theme.orbOpacity.coerceIn(25, 100))
+
+        // 2b. Sync Cosmic Bloom theme & orb appearance to in-game Mods Menu prefs
+        val menuPrefs = app.getSharedPreferences("mod_menu_wind_appearance", Context.MODE_PRIVATE)
+        val paletteId = when (cfg.theme.mode) {
+            "midnight_purple", "electric_blue", "magenta_eclipse", "original_angelic" -> cfg.theme.mode
+            "heavenly_dark_glass" -> "original_angelic"
+            else -> "cosmic_bloom"
+        }
+        menuPrefs.edit()
+            .putString("palette_id", paletteId)
+            .putInt("theme", if (cfg.theme.mode == "light_glass") 2 else 1)
+            .putInt("glow_intensity", (cfg.theme.glowIntensity * 100f).toInt().coerceIn(0, 100))
+            .putInt("border_intensity", (cfg.theme.borderIntensity * 100f).toInt().coerceIn(0, 100))
+            .putInt("animation_speed", if (cfg.performance.uiAnimationsEnabled) (cfg.theme.animationIntensity * 100f).toInt().coerceIn(0, 100) else 0)
+            .putInt("button_size", cfg.theme.orbSizeDp.coerceIn(32, 84))
+            .putBoolean("orb_glow", cfg.theme.orbGlow)
+            .apply()
 
         for (mod in snapshot.modules) {
             val nativeId = DIRECT_INBUILT_MAP[mod.definition.id] ?: continue

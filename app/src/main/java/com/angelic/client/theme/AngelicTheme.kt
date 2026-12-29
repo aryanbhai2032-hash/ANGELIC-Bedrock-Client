@@ -57,29 +57,29 @@ data class AngelicPalette(
 val LocalAngelicPalette = staticCompositionLocalOf {
     AngelicPalette(
         isDark = true,
-        bgDeep = Color(0xFF05060C),
-        glassPanel = Color(0xB80E1222),
-        glassRow = Color(0xB514192A),
-        glassRowActive = Color(0xD61F2242),
-        silverBorder = Color(0x4AC9D3EB),
-        activeBorder = Color(0xFFD9C9FF),
-        accent = Color(0xFFA78BFA),
-        accentBright = Color(0xFFC4B5FD),
-        accentGlow = Color(0x66A78BFA),
-        textPrimary = Color(0xFFF8FAFF),
-        textSecondary = Color(0xFFAEB7D0),
-        textMuted = Color(0xFF7B85A3),
+        bgDeep = Color(0xFF09070F),
+        glassPanel = Color(0xDB100B1C),
+        glassRow = Color(0xCC171126),
+        glassRowActive = Color(0xE0211638),
+        silverBorder = Color(0x9940305C),
+        activeBorder = Color(0xFFB58AFF),
+        accent = Color(0xFF803BFF),
+        accentBright = Color(0xFFB58AFF),
+        accentGlow = Color(0x70803BFF),
+        textPrimary = Color(0xFFF7F2FF),
+        textSecondary = Color(0xFFAAA0BE),
+        textMuted = Color(0xFF7D7294),
         success = Color(0xFF6EE7B7),
         warning = Color(0xFFFCD34D),
         danger = Color(0xFFFCA5A5),
-        glowIntensity = 0.72f,
+        glowIntensity = 0.78f,
         animationIntensity = 0.85f,
         particlesEnabled = true,
         maxParticles = 28
     )
 }
 
-fun parseHexColor(hex: String, fallback: Color = Color(0xFFA78BFA)): Color {
+fun parseHexColor(hex: String, fallback: Color = Color(0xFF803BFF)): Color {
     return try {
         val clean = hex.trim().removePrefix("#")
         val value = clean.toLong(16)
@@ -102,27 +102,42 @@ fun AngelicTheme(
     content: @Composable () -> Unit
 ) {
     val isDark = themeConfig.mode != "light_glass"
-    val accent = remember(themeConfig.accentHex) { parseHexColor(themeConfig.accentHex) }
-    val accentBright = remember(accent) { lerp(accent, Color.White, 0.35f) }
+    val accent = remember(themeConfig.accentHex, themeConfig.mode) {
+        when (themeConfig.mode) {
+            "electric_blue" -> parseHexColor(themeConfig.accentHex, Color(0xFF287BFF))
+            "magenta_eclipse" -> parseHexColor(themeConfig.accentHex, Color(0xFFE044FF))
+            else -> parseHexColor(themeConfig.accentHex, Color(0xFF803BFF))
+        }
+    }
+    val accentBright = remember(accent) { lerp(accent, Color.White, 0.36f) }
     val panelAlpha = themeConfig.panelOpacity.coerceIn(0.38f, 0.96f)
+    val borderAlpha = themeConfig.borderIntensity.coerceIn(0.1f, 1f)
     val glow = themeConfig.glowIntensity.coerceIn(0f, 1f)
     val anim = if (animationsEnabled) themeConfig.animationIntensity.coerceIn(0f, 1f) else 0f
+
+    val (bgColor, secondaryBg, cardBg, elevatedBg, borderHex) = when (themeConfig.mode) {
+        "midnight_purple" -> listOf(Color(0xFF070511), Color(0xFF0D0820), Color(0xFF140E2E), Color(0xFF1F1644), Color(0xFF3E2E6E))
+        "electric_blue" -> listOf(Color(0xFF060912), Color(0xFF0B1120), Color(0xFF111A30), Color(0xFF1A2848), Color(0xFF2F4774))
+        "magenta_eclipse" -> listOf(Color(0xFF0E0510), Color(0xFF17091B), Color(0xFF210F27), Color(0xFF301739), Color(0xFF5B2F68))
+        "original_angelic", "heavenly_dark_glass" -> listOf(Color(0xFF05060C), Color(0xFF0D1120), Color(0xFF141828), Color(0xFF1B1F38), Color(0xFF444E73))
+        else -> listOf(Color(0xFF09070F), Color(0xFF100B1C), Color(0xFF171126), Color(0xFF211638), Color(0xFF40305C))
+    }
 
     val palette = if (isDark) {
         AngelicPalette(
             isDark = true,
-            bgDeep = Color(0xFF05060C),
-            glassPanel = Color(0xFF0D1120).copy(alpha = panelAlpha),
-            glassRow = Color(0xFF141828).copy(alpha = (panelAlpha + 0.06f).coerceAtMost(0.96f)),
-            glassRowActive = lerp(Color(0xFF1B1F38), accent, 0.24f).copy(alpha = 0.88f),
-            silverBorder = Color(0xFFC9D3EB).copy(alpha = 0.26f),
-            activeBorder = accentBright.copy(alpha = 0.85f),
+            bgDeep = bgColor,
+            glassPanel = secondaryBg.copy(alpha = panelAlpha),
+            glassRow = cardBg.copy(alpha = (panelAlpha + 0.04f).coerceAtMost(0.96f)),
+            glassRowActive = lerp(elevatedBg, accent, 0.24f).copy(alpha = 0.90f),
+            silverBorder = borderHex.copy(alpha = (0.35f + 0.55f * borderAlpha).coerceAtMost(0.92f)),
+            activeBorder = accentBright.copy(alpha = (0.5f + 0.45f * borderAlpha).coerceAtMost(0.95f)),
             accent = accent,
             accentBright = accentBright,
-            accentGlow = accent.copy(alpha = 0.45f * glow),
-            textPrimary = Color(0xFFF8FAFF),
-            textSecondary = Color(0xFFAEB7D0),
-            textMuted = Color(0xFF7B85A3),
+            accentGlow = accent.copy(alpha = 0.5f * glow),
+            textPrimary = Color(0xFFF7F2FF),
+            textSecondary = Color(0xFFAAA0BE),
+            textMuted = Color(0xFF7D7294),
             success = Color(0xFF6EE7B7),
             warning = Color(0xFFFCD34D),
             danger = Color(0xFFFCA5A5),
@@ -134,18 +149,18 @@ fun AngelicTheme(
     } else {
         AngelicPalette(
             isDark = false,
-            bgDeep = Color(0xFFEDEFF8),
-            glassPanel = Color(0xFFF8F9FF).copy(alpha = (panelAlpha + 0.14f).coerceAtMost(0.94f)),
-            glassRow = Color(0xFFFFFFFF).copy(alpha = 0.84f),
-            glassRowActive = lerp(Color.White, accent, 0.18f),
-            silverBorder = Color(0xFF64748B).copy(alpha = 0.26f),
+            bgDeep = Color(0xFFF2EDFC),
+            glassPanel = Color(0xFFF9F6FF).copy(alpha = (panelAlpha + 0.14f).coerceAtMost(0.94f)),
+            glassRow = Color(0xFFFFFFFF).copy(alpha = 0.86f),
+            glassRowActive = lerp(Color.White, accent, 0.16f),
+            silverBorder = Color(0xFF7E68A6).copy(alpha = 0.30f),
             activeBorder = accent.copy(alpha = 0.85f),
             accent = accent,
-            accentBright = lerp(accent, Color(0xFF4C1D95), 0.25f),
+            accentBright = lerp(accent, Color(0xFF3B1285), 0.25f),
             accentGlow = accent.copy(alpha = 0.28f * glow),
-            textPrimary = Color(0xFF121629),
-            textSecondary = Color(0xFF47506E),
-            textMuted = Color(0xFF6A7392),
+            textPrimary = Color(0xFF1A1230),
+            textSecondary = Color(0xFF534570),
+            textMuted = Color(0xFF736591),
             success = Color(0xFF059669),
             warning = Color(0xFFB45309),
             danger = Color(0xFFDC2626),
@@ -292,6 +307,9 @@ fun AngelicToggle(
         },
         label = "toggleTrack"
     )
+    val activeBrush = Brush.horizontalGradient(
+        listOf(p.accent, lerp(p.accentBright, Color(0xFFE044FF), 0.35f))
+    )
     Box(
         modifier = modifier
             .size(width = 48.dp, height = 26.dp)
@@ -306,7 +324,9 @@ fun AngelicToggle(
                 } else Modifier
             )
             .clip(CircleShape)
-            .background(trackColor)
+            .then(
+                if (checked && enabled) Modifier.background(activeBrush) else Modifier.background(trackColor)
+            )
             .border(
                 width = 1.dp,
                 color = if (checked && enabled) p.activeBorder else p.silverBorder,

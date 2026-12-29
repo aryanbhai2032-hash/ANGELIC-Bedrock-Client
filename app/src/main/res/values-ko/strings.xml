@@ -643,8 +643,6 @@
     <string name="mod_config_hide_launcher_hud">런처 HUD와 오버레이 버튼도 숨깁니다.</string>
     <string name="inbuilt_mod_autosprint">자동 달리기</string>
     <string name="inbuilt_mod_autosprint_desc">달리기 켜기/끄기</string>
-    <string name="inbuilt_mod_chick_pet">병아리 펫</string>
-    <string name="inbuilt_mod_chick_pet_desc">돌아다니고 자다가 터치하면 달리는 귀여운 픽셀 병아리!</string>
     <string name="inbuilt_mod_zoom">줌</string>
     <string name="inbuilt_mod_zoom_desc">OptiFine 줌처럼 길게 눌러 확대합니다.</string>
     <string name="zoom_level_label">줌 수준:</string>

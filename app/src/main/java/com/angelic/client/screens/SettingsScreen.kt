@@ -347,14 +347,37 @@ private fun SettingsDetailContent(
 
             "theme" -> {
                 DropdownSettingRow(
-                    title = "Visual Theme",
-                    subtitle = "Choose Heavenly Dark Glass or Light Glass.",
-                    icon = Icons.Rounded.DarkMode,
+                    title = "Theme Preset",
+                    subtitle = "Cosmic Bloom is the default v2.0.0 theme.",
+                    icon = Icons.Rounded.Palette,
                     selectedKey = cfg.theme.mode,
-                    options = listOf("heavenly_dark_glass" to "Heavenly Dark Glass", "light_glass" to "Light Glass")
-                ) { onUpdateConfig(cfg.copy(theme = cfg.theme.copy(mode = it))) }
+                    options = listOf(
+                        "cosmic_bloom" to "Cosmic Bloom (Default)",
+                        "midnight_purple" to "Midnight Purple",
+                        "electric_blue" to "Electric Blue",
+                        "magenta_eclipse" to "Magenta Eclipse",
+                        "original_angelic" to "Original ANGELIC",
+                        "light_glass" to "Light Glass"
+                    )
+                ) { preset ->
+                    val defaultAccent = when (preset) {
+                        "midnight_purple" -> "#9E5CFF"
+                        "electric_blue" -> "#287BFF"
+                        "magenta_eclipse" -> "#E044FF"
+                        "original_angelic" -> "#A78BFA"
+                        else -> "#803BFF"
+                    }
+                    onUpdateConfig(cfg.copy(theme = cfg.theme.copy(mode = preset, accentHex = defaultAccent)))
+                }
 
-                val accents = listOf("#A78BFA" to "Lavender", "#C4B5FD" to "Halo", "#7DD3FC" to "Sky", "#6EE7B7" to "Mint", "#F472B6" to "Rose", "#FCD34D" to "Crown")
+                val accents = listOf(
+                    "#803BFF" to "Cosmic",
+                    "#B58AFF" to "Lavender",
+                    "#287BFF" to "Electric",
+                    "#E044FF" to "Magenta",
+                    "#6EE7B7" to "Mint",
+                    "#FCD34D" to "Crown"
+                )
                 GlassPanel(cornerRadius = 14.dp, padding = PaddingValues(12.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Accent Color", color = p.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -380,11 +403,23 @@ private fun SettingsDetailContent(
                 SliderSettingRow("Glow Intensity", "${(cfg.theme.glowIntensity * 100).toInt()}%", cfg.theme.glowIntensity, 0f..1f) { v ->
                     onUpdateConfig(cfg.copy(theme = cfg.theme.copy(glowIntensity = v)))
                 }
-                SliderSettingRow("Glass Opacity", "${(cfg.theme.panelOpacity * 100).toInt()}%", cfg.theme.panelOpacity, 0.4f..0.95f) { v ->
+                SliderSettingRow("Glass Opacity", "${(cfg.theme.panelOpacity * 100).toInt()}%", cfg.theme.panelOpacity, 0.4f..0.96f) { v ->
                     onUpdateConfig(cfg.copy(theme = cfg.theme.copy(panelOpacity = v)))
                 }
-                SliderSettingRow("Animation Intensity", "${(cfg.theme.animationIntensity * 100).toInt()}%", cfg.theme.animationIntensity, 0f..1f) { v ->
+                SliderSettingRow("Border Intensity", "${(cfg.theme.borderIntensity * 100).toInt()}%", cfg.theme.borderIntensity, 0f..1f) { v ->
+                    onUpdateConfig(cfg.copy(theme = cfg.theme.copy(borderIntensity = v)))
+                }
+                SliderSettingRow("Animation Speed", "${(cfg.theme.animationIntensity * 100).toInt()}%", cfg.theme.animationIntensity, 0f..1f) { v ->
                     onUpdateConfig(cfg.copy(theme = cfg.theme.copy(animationIntensity = v)))
+                }
+                SliderSettingRow("Floating Orb Size", "${cfg.theme.orbSizeDp} dp", cfg.theme.orbSizeDp.toFloat(), 32f..84f) { v ->
+                    onUpdateConfig(cfg.copy(theme = cfg.theme.copy(orbSizeDp = v.toInt())))
+                }
+                SliderSettingRow("Floating Orb Opacity", "${cfg.theme.orbOpacity}%", cfg.theme.orbOpacity.toFloat(), 25f..100f) { v ->
+                    onUpdateConfig(cfg.copy(theme = cfg.theme.copy(orbOpacity = v.toInt())))
+                }
+                ToggleSettingRow("Floating Orb Glow", "Enable breathing halo around the cosmic orb.", Icons.Rounded.AutoAwesome, cfg.theme.orbGlow) {
+                    onUpdateConfig(cfg.copy(theme = cfg.theme.copy(orbGlow = it)))
                 }
             }
 

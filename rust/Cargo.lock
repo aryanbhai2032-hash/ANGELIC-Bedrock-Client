@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "angelic-android-bridge"
-version = "0.1.0"
+version = "2.0.0"
 dependencies = [
  "angelic-core",
  "jni",
@@ -13,7 +13,7 @@ dependencies = [
 
 [[package]]
 name = "angelic-config"
-version = "0.1.0"
+version = "2.0.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -22,7 +22,7 @@ dependencies = [
 
 [[package]]
 name = "angelic-core"
-version = "0.1.0"
+version = "2.0.0"
 dependencies = [
  "angelic-config",
  "angelic-modules",
@@ -35,7 +35,7 @@ dependencies = [
 
 [[package]]
 name = "angelic-modules"
-version = "0.1.0"
+version = "2.0.0"
 dependencies = [
  "serde",
  "thiserror 2.0.27",
@@ -43,14 +43,14 @@ dependencies = [
 
 [[package]]
 name = "angelic-performance"
-version = "0.1.0"
+version = "2.0.0"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "angelic-profiles"
-version = "0.1.0"
+version = "2.0.0"
 dependencies = [
  "angelic-config",
  "angelic-modules",

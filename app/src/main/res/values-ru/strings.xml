@@ -652,8 +652,6 @@
     <string name="mod_config_hide_launcher_hud">Также скрывать HUD лаунчера и кнопки оверлея</string>
     <string name="inbuilt_mod_autosprint">Автобег</string>
     <string name="inbuilt_mod_autosprint_desc">Включение/выключение спринта</string>
-    <string name="inbuilt_mod_chick_pet">Цыплёнок-питомец</string>
-    <string name="inbuilt_mod_chick_pet_desc">Милый пиксельный цыплёнок, который гуляет, спит и убегает при касании!</string>
     <string name="inbuilt_mod_zoom">Зум</string>
     <string name="inbuilt_mod_zoom_desc">Удерживайте для приближения, как в OptiFine</string>
     <string name="zoom_level_label">Уровень масштаба:</string>

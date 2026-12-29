@@ -1,8 +1,13 @@
 package org.levimc.launcher.core.mods.inbuilt.overlay;
 
+import android.animation.ObjectAnimator;
+import android.animation.PropertyValuesHolder;
+import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.content.Context;
+import android.graphics.Color;
 import android.graphics.PixelFormat;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -12,12 +17,15 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.view.animation.AccelerateDecelerateInterpolator;
+import android.view.animation.OvershootInterpolator;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
 
 import org.levimc.launcher.R;
 import org.levimc.launcher.core.mods.inbuilt.ExternalModBridge;
 import org.levimc.launcher.core.mods.inbuilt.manager.InbuiltModManager;
+import org.levimc.launcher.core.mods.inbuilt.model.ModIds;
 import org.levimc.launcher.preloader.PreloaderInput;
 
 public class ModMenuButton {
@@ -29,37 +37,40 @@ public class ModMenuButton {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean isShowing = false;
     private Runnable pendingShow;
-    
+    private ObjectAnimator breatheAnimator;
+
     private float initialX, initialY, initialTouchX, initialTouchY;
     private boolean isDragging = false;
     private long touchDownTime = 0;
-    private static final long TAP_TIMEOUT = 200;
+    private static final long TAP_TIMEOUT = 220;
     private static final float DRAG_THRESHOLD = 10f;
-    
+
     public ModMenuButton(Activity activity) {
         this.activity = activity;
         this.windowManager = (WindowManager) activity.getSystemService(Context.WINDOW_SERVICE);
     }
-    
+
     public void show(int startX, int startY) {
         if (isShowing || pendingShow != null) return;
+        final int savedX = InbuiltModManager.getInstance(activity).getOverlayPositionX(ModIds.MOD_MENU, startX);
+        final int savedY = InbuiltModManager.getInstance(activity).getOverlayPositionY(ModIds.MOD_MENU, startY);
         pendingShow = () -> {
             pendingShow = null;
-            showInternal(startX, startY);
+            showInternal(savedX, savedY);
         };
-        handler.postDelayed(pendingShow, 500);
+        handler.postDelayed(pendingShow, 350);
     }
-    
+
     private void showInternal(int startX, int startY) {
         if (isShowing || activity.isFinishing() || activity.isDestroyed()) return;
-        
+
         try {
             buttonView = LayoutInflater.from(ModMenuTheme.wrap(activity)).inflate(R.layout.overlay_mod_menu_button, null);
             ImageButton btn = buttonView.findViewById(R.id.mod_menu_fab);
-            
+
             float density = activity.getResources().getDisplayMetrics().density;
             int buttonSize = Math.round(new ModMenuPreferences(activity).buttonSize() * density);
-            
+
             wmParams = new WindowManager.LayoutParams(
                 buttonSize,
                 buttonSize,
@@ -73,7 +84,7 @@ public class ModMenuButton {
             wmParams.x = startX;
             wmParams.y = startY;
             wmParams.token = activity.getWindow().getDecorView().getWindowToken();
-            
+
             btn.setOnTouchListener(this::handleTouch);
             buttonView.setVisibility(View.GONE);
             windowManager.addView(buttonView, wmParams);
@@ -84,23 +95,23 @@ public class ModMenuButton {
             showFallback(startX, startY);
         }
     }
-    
+
     private void showFallback(int startX, int startY) {
         if (isShowing) return;
         ViewGroup rootView = activity.findViewById(android.R.id.content);
         if (rootView == null) return;
-        
+
         buttonView = LayoutInflater.from(ModMenuTheme.wrap(activity)).inflate(R.layout.overlay_mod_menu_button, null);
         ImageButton btn = buttonView.findViewById(R.id.mod_menu_fab);
-        
+
         float density = activity.getResources().getDisplayMetrics().density;
         int buttonSize = Math.round(new ModMenuPreferences(activity).buttonSize() * density);
-        
+
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(buttonSize, buttonSize);
         params.gravity = Gravity.TOP | Gravity.START;
         params.leftMargin = startX;
         params.topMargin = startY;
-        
+
         btn.setOnTouchListener(this::handleTouchFallback);
         buttonView.setVisibility(View.GONE);
         rootView.addView(buttonView, params);
@@ -113,12 +124,8 @@ public class ModMenuButton {
     private void applyOpacity() {
         if (buttonView != null) {
             int opacity = InbuiltModManager.getInstance(activity).getModMenuButtonOpacity();
-            buttonView.setAlpha(opacity / 100f);
+            buttonView.setAlpha(Math.max(0.25f, Math.min(1f, opacity / 100f)));
         }
-    }
-
-    private void applyButtonOpacity() {
-        applyOpacity();
     }
 
     private void applyRuntimeVisibility() {
@@ -128,9 +135,58 @@ public class ModMenuButton {
                 (!manager.isPauseMenuOnly() ||
                         (PreloaderInput.isPauseMenuOpen() && PreloaderInput.isShowingMenu()));
         buttonView.setVisibility(visible ? View.VISIBLE : View.GONE);
+        if (visible) {
+            startBreathingAnimation();
+        } else {
+            stopBreathingAnimation();
+        }
         InbuiltOverlayManager overlayManager = InbuiltOverlayManager.getInstance();
         if (overlayManager != null) {
             overlayManager.refreshRuntimeVisibility();
+        }
+    }
+
+    private void startBreathingAnimation() {
+        stopBreathingAnimation();
+        if (buttonView == null) return;
+        ModMenuPreferences prefs = new ModMenuPreferences(activity);
+        if (!prefs.orbGlow() || prefs.animationSpeed() <= 5) {
+            buttonView.setScaleX(1f);
+            buttonView.setScaleY(1f);
+            return;
+        }
+        ImageButton button = buttonView.findViewById(R.id.mod_menu_fab);
+        if (button == null) return;
+        long duration = Math.round(2400f * (100f / Math.max(30, prefs.animationSpeed())));
+        breatheAnimator = ObjectAnimator.ofPropertyValuesHolder(
+                button,
+                PropertyValuesHolder.ofFloat(View.SCALE_X, 0.985f, 1.045f),
+                PropertyValuesHolder.ofFloat(View.SCALE_Y, 0.985f, 1.045f)
+        );
+        breatheAnimator.setDuration(Math.max(1100L, Math.min(4200L, duration)));
+        breatheAnimator.setRepeatCount(ValueAnimator.INFINITE);
+        breatheAnimator.setRepeatMode(ValueAnimator.REVERSE);
+        breatheAnimator.setInterpolator(new AccelerateDecelerateInterpolator());
+        breatheAnimator.start();
+    }
+
+    private void stopBreathingAnimation() {
+        if (breatheAnimator != null) {
+            breatheAnimator.cancel();
+            breatheAnimator = null;
+        }
+    }
+
+    private void animatePress(View target, boolean pressed) {
+        if (target == null) return;
+        if (pressed) {
+            stopBreathingAnimation();
+            target.animate().scaleX(0.89f).scaleY(0.89f).setDuration(85).start();
+        } else {
+            target.animate().scaleX(1f).scaleY(1f).setDuration(190)
+                    .setInterpolator(new OvershootInterpolator(1.6f))
+                    .withEndAction(this::startBreathingAnimation)
+                    .start();
         }
     }
 
@@ -143,6 +199,7 @@ public class ModMenuButton {
                 initialTouchY = event.getRawY();
                 isDragging = false;
                 touchDownTime = SystemClock.uptimeMillis();
+                animatePress(v, true);
                 return true;
             case MotionEvent.ACTION_MOVE:
                 float dx = event.getRawX() - initialTouchX;
@@ -159,19 +216,23 @@ public class ModMenuButton {
                 }
                 return true;
             case MotionEvent.ACTION_UP:
+                animatePress(v, false);
                 long elapsed = SystemClock.uptimeMillis() - touchDownTime;
-                if (!isDragging && elapsed < TAP_TIMEOUT) {
+                if (isDragging && wmParams != null) {
+                    InbuiltModManager.getInstance(activity).setOverlayPosition(ModIds.MOD_MENU, wmParams.x, wmParams.y);
+                } else if (elapsed < TAP_TIMEOUT) {
                     handler.post(this::onButtonClick);
                 }
                 isDragging = false;
                 return true;
             case MotionEvent.ACTION_CANCEL:
+                animatePress(v, false);
                 isDragging = false;
                 return true;
         }
         return false;
     }
-    
+
     private boolean handleTouchFallback(View v, MotionEvent event) {
         FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) buttonView.getLayoutParams();
         switch (event.getActionMasked()) {
@@ -182,6 +243,7 @@ public class ModMenuButton {
                 initialTouchY = event.getRawY();
                 isDragging = false;
                 touchDownTime = SystemClock.uptimeMillis();
+                animatePress(v, true);
                 return true;
             case MotionEvent.ACTION_MOVE:
                 float dx = event.getRawX() - initialTouchX;
@@ -198,36 +260,32 @@ public class ModMenuButton {
                 }
                 return true;
             case MotionEvent.ACTION_UP:
+                animatePress(v, false);
                 long elapsed = SystemClock.uptimeMillis() - touchDownTime;
-                if (!isDragging && elapsed < TAP_TIMEOUT) {
+                if (isDragging) {
+                    InbuiltModManager.getInstance(activity).setOverlayPosition(ModIds.MOD_MENU, params.leftMargin, params.topMargin);
+                } else if (elapsed < TAP_TIMEOUT) {
                     handler.post(this::onButtonClick);
                 }
                 isDragging = false;
                 return true;
             case MotionEvent.ACTION_CANCEL:
+                animatePress(v, false);
                 isDragging = false;
                 return true;
         }
         return false;
     }
-    
+
     private void onButtonClick() {
         InbuiltOverlayManager overlayManager = InbuiltOverlayManager.getInstance();
         if (overlayManager != null) {
             overlayManager.toggleModMenuFromButton();
         }
     }
-    
 
-    
-    private void applyConfigurationChanges(String modId) {
-        InbuiltOverlayManager overlayManager = InbuiltOverlayManager.getInstance();
-        if (overlayManager != null) {
-            overlayManager.applyConfigurationChanges(modId);
-        }
-    }
-    
     public void hide() {
+        stopBreathingAnimation();
         if (pendingShow != null) {
             handler.removeCallbacks(pendingShow);
             pendingShow = null;
@@ -248,13 +306,18 @@ public class ModMenuButton {
             isShowing = false;
         });
     }
-    
+
     public void setVisibility(int visibility) {
         if (buttonView != null) {
             buttonView.setVisibility(visibility);
+            if (visibility == View.VISIBLE) {
+                startBreathingAnimation();
+            } else {
+                stopBreathingAnimation();
+            }
         }
     }
-    
+
     public boolean isShowing() {
         return isShowing;
     }
@@ -270,21 +333,33 @@ public class ModMenuButton {
         int size = theme.dp(prefs.buttonSize());
         ImageButton button = buttonView.findViewById(R.id.mod_menu_fab);
         button.setBackgroundTintList(null);
-        button.setImageResource(R.drawable.angelic_emblem);
+        button.setImageResource(R.drawable.angelic_cosmic_orb);
         button.setImageTintList(null);
         button.clearColorFilter();
-        button.setBackground(theme.touch(prefs.buttonShape() == 2 ? android.graphics.Color.TRANSPARENT : android.graphics.Color.WHITE,
-                prefs.buttonShape() == 1 ? prefs.buttonSize() / 2f : 10, false));
-        button.setPadding(size / 7, size / 7, size / 7, size / 7);
+        button.setPadding(0, 0, 0, 0);
+        button.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+
+        if (prefs.orbGlow()) {
+            GradientDrawable halo = new GradientDrawable();
+            halo.setColors(new int[]{0x77803BFF, 0x55287BFF, 0x00E044FF});
+            halo.setShape(GradientDrawable.OVAL);
+            halo.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+            halo.setGradientRadius(size * 0.56f);
+            halo.setAlpha(Math.round(135f * (prefs.glowIntensity() / 100f)));
+            buttonView.setBackground(halo);
+        } else {
+            buttonView.setBackground(null);
+        }
+        button.setBackgroundColor(Color.TRANSPARENT);
         button.setContentDescription(activity.getString(R.string.mod_menu_modules));
         button.setElevation(0f);
         button.setTranslationZ(0f);
         button.setOutlineProvider(null);
-        buttonView.setBackground(null);
         buttonView.setElevation(0f);
         buttonView.setTranslationZ(0f);
         buttonView.setOutlineProvider(null);
         button.setStateListAnimator(null);
+
         if (wmParams != null) {
             if (wmParams.width != size || wmParams.height != size) {
                 wmParams.width = size;
@@ -300,6 +375,7 @@ public class ModMenuButton {
             }
         }
         applyOpacity();
+        startBreathingAnimation();
         buttonView.post(() -> {
             if (buttonView == null) return;
             if (wmParams != null) {

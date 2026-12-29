@@ -645,8 +645,6 @@
     <string name="mod_config_hide_launcher_hud">Ẩn cả HUD và các nút lớp phủ của launcher</string>
     <string name="inbuilt_mod_autosprint">Tự động chạy nhanh</string>
     <string name="inbuilt_mod_autosprint_desc">Bật/tắt chế độ chạy nhanh</string>
-    <string name="inbuilt_mod_chick_pet">Gà con thú cưng</string>
-    <string name="inbuilt_mod_chick_pet_desc">Một chú gà con dễ thương được tạo hình bằng pixel, biết đi lại, ngủ và chạy khi được chạm vào! UwU</string>
     <string name="inbuilt_mod_zoom">Thu phóng</string>
     <string name="inbuilt_mod_zoom_desc">Nhấn giữ để phóng to, tương tự OptiFine zoom</string>
     <string name="zoom_level_label">Mức độ Zoom:</string>

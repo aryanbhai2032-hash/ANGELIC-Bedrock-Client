@@ -196,11 +196,12 @@ public class ModMenuAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             row.groupText.setVisibility(item.showGroupLabel ? View.VISIBLE : View.GONE);
         }
         row.icon.setImageResource(mod.getSource() == UnifiedMod.Source.INBUILT ? ModIconHelper.getModIcon(mod.getId()) : R.drawable.ic_modmenu_layers);
-        row.icon.setImageTintList(mod.getSource() == UnifiedMod.Source.EXTERNAL ? ColorStateList.valueOf(theme.secondary) : null);
+        row.icon.setImageTintList(ColorStateList.valueOf(toggleStates.getOrDefault(mod.getStableKey(), false) ? theme.lavender : theme.accent));
+        row.icon.setBackground(theme.iconBadge(toggleStates.getOrDefault(mod.getStableKey(), false)));
         row.icon.setColorFilter(null);
         row.configBtn.setImageTintList(ColorStateList.valueOf(theme.secondary));
-        row.configBtn.setBackground(theme.touch(android.graphics.Color.TRANSPARENT, 5, false));
-        row.favoriteBtn.setBackground(theme.touch(android.graphics.Color.TRANSPARENT, 5, false));
+        row.configBtn.setBackground(theme.touch(android.graphics.Color.TRANSPARENT, 6, false));
+        row.favoriteBtn.setBackground(theme.touch(android.graphics.Color.TRANSPARENT, 6, false));
         row.configBtn.setContentDescription(mod.getName() + ": " + row.itemView.getContext().getString(R.string.mm_edit_configuration));
         row.itemView.setContentDescription(mod.getName());
         row.toggle.setPalette(theme);
@@ -251,8 +252,8 @@ public class ModMenuAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
     private void updateFavoriteView(ModViewHolder holder, boolean favorite) {
         ModMenuTheme theme = theme(holder.itemView.getContext());
         holder.favoriteBtn.setImageResource(favorite ? R.drawable.ic_star : R.drawable.ic_modmenu_star);
-        holder.favoriteBtn.setImageTintList(ColorStateList.valueOf(favorite ? theme.text : theme.secondary));
-        holder.favoriteBtn.setAlpha(1f);
+        holder.favoriteBtn.setImageTintList(ColorStateList.valueOf(favorite ? theme.accentMagenta : theme.secondary));
+        holder.favoriteBtn.setAlpha(favorite ? 1f : 0.78f);
         holder.favoriteBtn.setSelected(favorite);
         holder.favoriteBtn.setContentDescription(holder.favoriteBtn.getContext().getString(
                 favorite ? R.string.mod_menu_unfavorite : R.string.mod_menu_favorite));
@@ -269,8 +270,11 @@ public class ModMenuAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         ModMenuTheme theme = theme(holder.itemView.getContext());
         holder.itemView.setAlpha(1f);
         holder.icon.setAlpha(1f);
-        holder.name.setTextColor(theme.text);
-        holder.itemView.setBackground(theme.touch(theme.raised, new ModMenuPreferences(holder.itemView.getContext()).elementRadius(), true));
+        holder.icon.setImageTintList(ColorStateList.valueOf(enabled ? 0xFFF7F2FF : theme.lavender));
+        holder.icon.setBackground(theme.iconBadge(enabled));
+        holder.name.setTextColor(enabled ? 0xFFFFFFFF : theme.text);
+        holder.description.setTextColor(theme.secondary);
+        holder.itemView.setBackground(theme.modCard(enabled, new ModMenuPreferences(holder.itemView.getContext()).elementRadius()));
         holder.itemView.setStateListAnimator(null);
         holder.itemView.setSelected(enabled);
     }

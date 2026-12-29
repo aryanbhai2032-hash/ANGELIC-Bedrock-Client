@@ -346,13 +346,13 @@ private fun AngelicShell(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Image(
-                                painter = painterResource(R.drawable.angelic_emblem),
-                                contentDescription = "ANGELIC Emblem",
-                                modifier = Modifier.size(56.dp),
+                                painter = painterResource(R.drawable.angelic_cosmic_orb_tight),
+                                contentDescription = "ANGELIC Cosmic Orb",
+                                modifier = Modifier.size(62.dp),
                                 contentScale = ContentScale.Fit
                             )
                             Text("ANGELIC", color = p.textPrimary, fontSize = 19.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
-                            Text("Bedrock Client", color = p.textMuted, fontSize = 10.sp, letterSpacing = 0.8.sp)
+                            Text("Bedrock • Cosmic Bloom", color = p.accentBright, fontSize = 10.sp, letterSpacing = 0.6.sp)
                             Spacer(Modifier.height(6.dp))
 
                             NAV_ITEMS.forEach { item ->
@@ -389,8 +389,8 @@ private fun AngelicShell(
                                 .padding(horizontal = 12.dp, vertical = 5.dp)
                         ) {
                             Text(
-                                "v${BuildConfig.VERSION_NAME} • Bedrock",
-                                color = p.textMuted,
+                                "v${BuildConfig.VERSION_NAME} • Cosmic Bloom",
+                                color = p.accentBright,
                                 fontSize = 10.sp
                             )
                         }

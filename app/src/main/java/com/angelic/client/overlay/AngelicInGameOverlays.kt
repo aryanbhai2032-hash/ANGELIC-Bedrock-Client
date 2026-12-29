@@ -5,6 +5,10 @@ import android.app.Activity
 import android.content.Context
 import android.graphics.*
 import android.graphics.drawable.GradientDrawable
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.os.Handler
 import android.os.Looper
 import android.util.DisplayMetrics
@@ -20,21 +24,26 @@ import android.widget.TextView
 import com.angelic.core.AngelicBridge
 import com.angelic.core.HudElementLayout
 import org.levimc.launcher.R
+import org.levimc.launcher.core.auth.MsftAccountStore
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
 /**
  * Pure Android overlay elements + Flarial-style in-world interactive HUD editor
  * rendered directly over MinecraftActivity via TYPE_APPLICATION_PANEL.
  *
- * - Normal play: Watermark, Custom Crosshair, Session Timer, RAM Telemetry
- *   plus a compact low-opacity "EDIT HUD" pill (also triggered from ModMenu -> HUD Editor).
+ * - Normal play: Watermark, Custom Crosshair, Session Timer, RAM Telemetry,
+ *   Clock HUD, Direction HUD (hardware compass sensor), Player Info HUD (real account only),
+ *   and Screenshot Mode toggle, plus a compact "EDIT HUD" pill.
  * - Edit mode: Live alignment grid, drag-and-drop touch repositioning directly over
  *   the Minecraft world, scale/opacity/color/visibility toolbar, Reset, and Done
  *   (persists directly to the Rust core via AngelicBridge.saveHudLayout).
  */
-class AngelicInGameOverlays(private val activity: Activity) {
+class AngelicInGameOverlays(private val activity: Activity) : SensorEventListener {
 
     private val wm = activity.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+    private val sensorManager = activity.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
     private val handler = Handler(Looper.getMainLooper())
     private val liveViews = mutableListOf<View>()
     private var editPillView: View? = null
@@ -44,6 +53,11 @@ class AngelicInGameOverlays(private val activity: Activity) {
     private var editMode = false
     private var sessionView: TextView? = null
     private var telemetryView: TextView? = null
+    private var clockView: TextView? = null
+    private var directionView: TextView? = null
+    private var playerInfoView: TextView? = null
+    private var lastHeadingDeg: Float? = null
+    private var sensorRegistered = false
 
     private var currentLayouts = mutableListOf<HudElementLayout>()
     private var selectedId: String = "angelic_watermark"
@@ -52,6 +66,12 @@ class AngelicInGameOverlays(private val activity: Activity) {
     private var crosshairEnabled: Boolean = false
     private var sessionEnabled: Boolean = false
     private var telemetryEnabled: Boolean = false
+    private var clockEnabled: Boolean = false
+    private var clockUse24h: Boolean = true
+    private var clockShowSeconds: Boolean = false
+    private var directionEnabled: Boolean = false
+    private var playerInfoEnabled: Boolean = false
+    private var screenshotMode: Boolean = false
     private var watermarkAllowed: Boolean = true
 
     private val ticker = object : Runnable {
@@ -71,14 +91,52 @@ class AngelicInGameOverlays(private val activity: Activity) {
         running = true
         sessionStartMs = System.currentTimeMillis()
         reloadFromSnapshot()
+        registerCompassIfNeeded()
         renderLiveOverlays()
-        attachEditPill()
+        if (!screenshotMode) {
+            attachEditPill()
+        }
 
-        if (sessionView != null || telemetryView != null) {
+        if (sessionView != null || telemetryView != null || clockView != null || directionView != null || playerInfoView != null) {
             updateDynamicTexts()
             handler.postDelayed(ticker, 1000L)
         }
     }
+
+    private fun registerCompassIfNeeded() {
+        if (directionEnabled && !sensorRegistered && sensorManager != null) {
+            val rotSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+            if (rotSensor != null) {
+                try {
+                    sensorManager.registerListener(this, rotSensor, SensorManager.SENSOR_DELAY_UI)
+                    sensorRegistered = true
+                } catch (_: Throwable) {}
+            }
+        } else if (!directionEnabled && sensorRegistered) {
+            unregisterCompass()
+        }
+    }
+
+    private fun unregisterCompass() {
+        if (sensorRegistered && sensorManager != null) {
+            try { sensorManager.unregisterListener(this) } catch (_: Throwable) {}
+            sensorRegistered = false
+        }
+    }
+
+    override fun onSensorChanged(event: SensorEvent?) {
+        if (event?.sensor?.type != Sensor.TYPE_ROTATION_VECTOR) return
+        val rotationMatrix = FloatArray(9)
+        val orientation = FloatArray(3)
+        try {
+            SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
+            SensorManager.getOrientation(rotationMatrix, orientation)
+            val deg = ((Math.toDegrees(orientation[0].toDouble()).toFloat() + 360f) % 360f)
+            lastHeadingDeg = deg
+        } catch (_: Throwable) {}
+    }
+
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
 
     private fun reloadFromSnapshot() {
         val snapshot = AngelicBridge.ensureInitialized(activity)
@@ -89,6 +147,14 @@ class AngelicInGameOverlays(private val activity: Activity) {
         crosshairEnabled = modEnabled["custom_crosshair"] == true
         sessionEnabled = modEnabled["session_stats"] == true
         telemetryEnabled = modEnabled["device_telemetry"] == true
+        clockEnabled = modEnabled["clock_hud"] == true
+        directionEnabled = modEnabled["direction_hud"] == true
+        playerInfoEnabled = modEnabled["player_info"] == true
+        screenshotMode = modEnabled["screenshot_mode"] == true
+
+        val cs = modSettings["clock_hud"].orEmpty()
+        clockUse24h = (cs["use_24h"]?.value as? Boolean) ?: true
+        clockShowSeconds = (cs["show_seconds"]?.value as? Boolean) ?: false
 
         val s = modSettings["custom_crosshair"].orEmpty()
         crosshairStyle = (s["style"]?.value as? String) ?: "cross"
@@ -107,6 +173,15 @@ class AngelicInGameOverlays(private val activity: Activity) {
         if (base.none { it.id == "device_telemetry" }) {
             base.add(HudElementLayout(id = "device_telemetry", label = "Device RAM Telemetry", x = 0.80f, y = 0.14f, enabled = telemetryEnabled))
         }
+        if (base.none { it.id == "clock_hud" }) {
+            base.add(HudElementLayout(id = "clock_hud", label = "Clock", x = 0.80f, y = 0.24f, enabled = clockEnabled))
+        }
+        if (base.none { it.id == "direction_hud" }) {
+            base.add(HudElementLayout(id = "direction_hud", label = "Direction", x = 0.44f, y = 0.04f, enabled = directionEnabled))
+        }
+        if (base.none { it.id == "player_info" }) {
+            base.add(HudElementLayout(id = "player_info", label = "Player Info", x = 0.03f, y = 0.34f, enabled = playerInfoEnabled))
+        }
         currentLayouts = base
         if (currentLayouts.none { it.id == selectedId }) {
             selectedId = currentLayouts.firstOrNull()?.id ?: "angelic_watermark"
@@ -122,7 +197,7 @@ class AngelicInGameOverlays(private val activity: Activity) {
 
     private fun renderLiveOverlays() {
         clearLiveViews()
-        if (editMode || activity.isFinishing || activity.isDestroyed) return
+        if (editMode || screenshotMode || activity.isFinishing || activity.isDestroyed) return
 
         val (screenW, screenH) = screenSize()
         val byId = currentLayouts.associateBy { it.id }
@@ -153,6 +228,27 @@ class AngelicInGameOverlays(private val activity: Activity) {
         if (telemetryEnabled && (ramEl?.enabled != false)) {
             val el = ramEl ?: HudElementLayout(id = "device_telemetry", x = 0.80f, y = 0.14f)
             telemetryView = addTextPill(el, "RAM —", screenW, screenH)
+        }
+
+        // 5. Clock HUD
+        val clkEl = byId["clock_hud"]
+        if (clockEnabled && (clkEl?.enabled != false)) {
+            val el = clkEl ?: HudElementLayout(id = "clock_hud", x = 0.80f, y = 0.24f)
+            clockView = addTextPill(el, "--:--", screenW, screenH)
+        }
+
+        // 6. Direction HUD (hardware compass sensor)
+        val dirEl = byId["direction_hud"]
+        if (directionEnabled && (dirEl?.enabled != false)) {
+            val el = dirEl ?: HudElementLayout(id = "direction_hud", x = 0.44f, y = 0.04f)
+            directionView = addTextPill(el, "DIR —", screenW, screenH)
+        }
+
+        // 7. Player Info HUD (real account only)
+        val piEl = byId["player_info"]
+        if (playerInfoEnabled && (piEl?.enabled != false)) {
+            val el = piEl ?: HudElementLayout(id = "player_info", x = 0.03f, y = 0.34f)
+            playerInfoView = addTextPill(el, "Offline", screenW, screenH)
         }
 
         updateDynamicTexts()
@@ -254,7 +350,7 @@ class AngelicInGameOverlays(private val activity: Activity) {
         }
         root.addView(grid, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
 
-        val editableIds = listOf("angelic_watermark", "session_stats", "device_telemetry", "custom_crosshair")
+        val editableIds = listOf("angelic_watermark", "session_stats", "device_telemetry", "clock_hud", "direction_hud", "player_info", "custom_crosshair")
         val editableItems = currentLayouts.filter { it.id in editableIds }
         val nodeViews = mutableMapOf<String, View>()
 
@@ -395,6 +491,9 @@ class AngelicInGameOverlays(private val activity: Activity) {
                     colorInt = parseColorInt(el.colorHex, 0xFFE9D5FF.toInt())
                 )
                 "session_stats" -> buildTextPillView(el, "⏱ 00:00")
+                "clock_hud" -> buildTextPillView(el, "12:00")
+                "direction_hud" -> buildTextPillView(el, "N 0°")
+                "player_info" -> buildTextPillView(el, "Player")
                 else -> buildTextPillView(el, "RAM 42%")
             }
             val lp = if (el.id == "custom_crosshair") {
@@ -580,6 +679,38 @@ class AngelicInGameOverlays(private val activity: Activity) {
                 else -> "RAM N/A"
             }
         }
+        clockView?.let { tv ->
+            val pattern = when {
+                clockUse24h && clockShowSeconds -> "HH:mm:ss"
+                clockUse24h -> "HH:mm"
+                clockShowSeconds -> "h:mm:ss a"
+                else -> "h:mm a"
+            }
+            tv.text = SimpleDateFormat(pattern, Locale.getDefault()).format(Date())
+        }
+        directionView?.let { tv ->
+            val deg = lastHeadingDeg
+            if (deg == null) {
+                tv.text = "DIR N/A"
+            } else {
+                val dirs = arrayOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
+                val cardinal = dirs[((deg + 22.5f) / 45f).toInt() % 8]
+                tv.text = String.format(Locale.US, "%s %.0f°", cardinal, deg)
+            }
+        }
+        playerInfoView?.let { tv ->
+            val secs = (System.currentTimeMillis() - sessionStartMs) / 1000L
+            val name = try {
+                val accounts = MsftAccountStore.list(activity)
+                val active = accounts.firstOrNull { it.active } ?: accounts.firstOrNull()
+                active?.xboxGamertag?.takeIf { it.isNotBlank() }
+                    ?: active?.minecraftUsername?.takeIf { it.isNotBlank() }
+                    ?: "Offline"
+            } catch (_: Throwable) {
+                "Offline"
+            }
+            tv.text = String.format(Locale.US, "● %s · %dm", name, secs / 60L)
+        }
     }
 
     private fun buildWatermarkView(el: HudElementLayout): LinearLayout {
@@ -590,12 +721,12 @@ class AngelicInGameOverlays(private val activity: Activity) {
             setPadding(dp(10f), dp(5f), dp(10f), dp(5f))
             background = GradientDrawable().apply {
                 cornerRadius = dp(12f).toFloat()
-                setColor(parseColorInt(el.bgColorHex, 0xCC0D1120.toInt()))
-                setStroke(dp(1f), 0x66C4B5FD)
+                setColor(parseColorInt(el.bgColorHex, 0xCC100B1C.toInt()))
+                setStroke(dp(1f), 0x88B58AFF.toInt())
             }
         }
         val icon = ImageView(activity).apply {
-            setImageResource(R.drawable.angelic_emblem)
+            setImageResource(R.drawable.angelic_cosmic_orb_tight)
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
         row.addView(icon, LinearLayout.LayoutParams(dp(20f * el.scale), dp(16f * el.scale)))
@@ -692,6 +823,9 @@ class AngelicInGameOverlays(private val activity: Activity) {
         liveViews.clear()
         sessionView = null
         telemetryView = null
+        clockView = null
+        directionView = null
+        playerInfoView = null
     }
 
     private fun removeViewSafe(v: View?) {
@@ -705,6 +839,7 @@ class AngelicInGameOverlays(private val activity: Activity) {
     fun hide() {
         running = false
         editMode = false
+        unregisterCompass()
         handler.removeCallbacks(ticker)
         clearLiveViews()
         removeViewSafe(editPillView)

@@ -62,7 +62,7 @@ flowchart TB
 ## JNI Safety & ABI Lock
 
 1. **Batched JSON Bridge (`com.angelic.core.AngelicBridge`)**: Only 5 `extern "system"` JNI entrypoints (`nativeInit`, `nativeGetSnapshot`, `nativeDispatch`, `nativeGetPerformanceJson`, `nativeShutdown`) exchange validated JSON payloads. This minimizes JNI chatter and isolates all `unsafe` surface to `rust/angelic-android-bridge/src/lib.rs`.
-2. **Locked Upstream Packages**: Prebuilt `app/src/main/jniLibs/arm64-v8a/libinbuiltmods.so` binds directly to `Java_org_levimc_launcher_core_mods_inbuilt_nativemod_*`. Those package names, `org.levimc.launcher.preloader.*`, and `com.mojang.minecraftpe.*` remain intact while the Android `applicationId` is `com.angelic.client`.
+2. **Locked Upstream Packages**: Prebuilt `app/src/main/jniLibs/arm64-v8a/libinbuiltmods.so` binds directly to `Java_org_levimc_launcher_core_mods_inbuilt_nativemod_*`, and `libgxcore.so` enforces `FNV1a-64("org.levimc.launcher")` in `JNI_OnLoad`. Those package names, `org.levimc.launcher.preloader.*`, `com.mojang.minecraftpe.*`, and the Android `applicationId` (`org.levimc.launcher`) must remain intact.
 
 ## Data Persistence & Recovery
 
