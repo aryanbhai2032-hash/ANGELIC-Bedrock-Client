@@ -1,0 +1,27 @@
+name: Attach Prompt Asset to Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to attach Promt_To_Make_By_Antigravity.txt to"
+        required: true
+        default: "v.1.1.1"
+        type: string
+
+jobs:
+  attach-prompt:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Upload Promt_To_Make_By_Antigravity.txt to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          cp "prompt for making this app by your self by Antigravity.txt" Promt_To_Make_By_Antigravity.txt
+          gh release upload "$TAG" "Promt_To_Make_By_Antigravity.txt#Promt_To_Make_By_Antigravity" --clobber

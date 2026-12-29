@@ -84,6 +84,7 @@ jobs:
           mkdir -p dist
           cp app/build/outputs/apk/debug/app-debug.apk dist/ANGELIC_V1.apk
           cp app/build/outputs/apk/release/app-release-unsigned.apk dist/ANGELIC_V1-unsigned-release.apk
+          cp "prompt for making this app by your self by Antigravity.txt" dist/Promt_To_Make_By_Antigravity.txt
           ls -lh dist/
 
       - name: Upload ANGELIC_V1.apk
@@ -106,6 +107,7 @@ jobs:
           files: |
             dist/ANGELIC_V1.apk
             dist/ANGELIC_V1-unsigned-release.apk
+            dist/Promt_To_Make_By_Antigravity.txt
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
