@@ -332,6 +332,29 @@ class AngelicInGameOverlays(private val activity: Activity) : SensorEventListene
                 base.add(defaultForId(id))
             }
         }
+        val imm = InbuiltModManager.getInstance(activity)
+        val (sw, sh) = screenSize()
+        for (i in base.indices) {
+            val el = base[i]
+            val nativeId = when (el.id) {
+                "fps_display" -> ModIds.FPS_DISPLAY
+                "cps_display" -> ModIds.CPS_DISPLAY
+                else -> continue
+            }
+            val nextX = if (imm.hasOverlayPosition(nativeId)) {
+                (imm.getOverlayPositionX(nativeId, (el.x * sw).toInt()) / sw.toFloat()).coerceIn(0f, 0.96f)
+            } else el.x
+            val nextY = if (imm.hasOverlayPosition(nativeId)) {
+                (imm.getOverlayPositionY(nativeId, (el.y * sh).toInt()) / sh.toFloat()).coerceIn(0f, 0.94f)
+            } else el.y
+            val nextOp = if (imm.hasOverlayOpacity(nativeId)) {
+                (imm.getOverlayOpacity(nativeId) / 100f).coerceIn(0.2f, 1f)
+            } else el.opacity
+            val nextEn = if (imm.hasInbuiltModEnabled(nativeId)) {
+                imm.resolveInbuiltModEnabled(nativeId, el.enabled)
+            } else el.enabled
+            base[i] = el.copy(x = nextX, y = nextY, opacity = nextOp, enabled = nextEn)
+        }
         if (showLogoOverlay && base.none { it.id == "angelic_logo_overlay" }) {
             base.add(defaultForId("angelic_logo_overlay"))
         }
@@ -473,20 +496,31 @@ class AngelicInGameOverlays(private val activity: Activity) : SensorEventListene
 
     private fun persistCurrentLayout() {
         val toSave = currentLayouts.map { it.copy() }
+        val beforeById = layoutBeforeEdit.associateBy { it.id }
         val (sw, sh) = screenSize()
         val imm = InbuiltModManager.getInstance(activity)
         toSave.forEach { el ->
-            when (el.id) {
-                "fps_display" -> {
-                    imm.setOverlayPosition(ModIds.FPS_DISPLAY, (el.x * sw).toInt(), (el.y * sh).toInt())
-                    imm.setOverlayOpacity(ModIds.FPS_DISPLAY, (el.opacity * 100f).toInt().coerceIn(20, 100))
-                    imm.setInbuiltModEnabled(ModIds.FPS_DISPLAY, el.enabled)
-                }
-                "cps_display" -> {
-                    imm.setOverlayPosition(ModIds.CPS_DISPLAY, (el.x * sw).toInt(), (el.y * sh).toInt())
-                    imm.setOverlayOpacity(ModIds.CPS_DISPLAY, (el.opacity * 100f).toInt().coerceIn(20, 100))
-                    imm.setInbuiltModEnabled(ModIds.CPS_DISPLAY, el.enabled)
-                }
+            val nativeId = when (el.id) {
+                "fps_display" -> ModIds.FPS_DISPLAY
+                "cps_display" -> ModIds.CPS_DISPLAY
+                else -> return@forEach
+            }
+            val before = beforeById[el.id]
+            val shouldSync = com.angelic.core.AngelicSyncPolicy.shouldSyncWidgetToInbuiltManager(
+                before != null,
+                before?.enabled ?: el.enabled,
+                el.enabled,
+                before?.x ?: el.x,
+                el.x,
+                before?.y ?: el.y,
+                el.y,
+                before?.opacity ?: el.opacity,
+                el.opacity
+            )
+            if (shouldSync) {
+                imm.setOverlayPosition(nativeId, (el.x * sw).toInt(), (el.y * sh).toInt())
+                imm.setOverlayOpacity(nativeId, (el.opacity * 100f).toInt().coerceIn(20, 100))
+                imm.setInbuiltModEnabled(nativeId, el.enabled)
             }
         }
         AngelicBridge.saveHudLayout(toSave, null)

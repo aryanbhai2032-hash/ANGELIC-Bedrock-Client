@@ -468,4 +468,72 @@ mod tests {
         assert!(res.error.is_some());
         let _ = fs::remove_dir_all(&dir);
     }
+
+    #[test]
+    fn engine_persists_settings_modules_favorites_and_hud_across_restart() {
+        let dir = temp_dir("full_persist");
+        {
+            let mut engine = AngelicEngine::init(&dir);
+            let mut cfg = engine.snapshot().config;
+            cfg.floating_window.auto_pause_visibility = true;
+            cfg.floating_window.compact_menu = true;
+            cfg.floating_window.button_size_dp = 62;
+            cfg.general.notification_toasts = false;
+            cfg.general.show_watermark = true;
+            assert!(engine.dispatch(EngineAction::SetConfig { config: cfg }).ok);
+            assert!(engine
+                .dispatch(EngineAction::ToggleModule {
+                    id: "fps_display".into(),
+                    enabled: true,
+                })
+                .ok);
+            assert!(engine
+                .dispatch(EngineAction::SetModuleFavorite {
+                    id: "fps_display".into(),
+                    favorite: true,
+                })
+                .ok);
+            assert!(engine
+                .dispatch(EngineAction::SetModuleSetting {
+                    id: "zoom".into(),
+                    key: "zoom_level".into(),
+                    value: angelic_modules::SettingValue::Int(28),
+                })
+                .ok);
+            let mut hud = engine.snapshot().config.hud_layout;
+            if let Some(fps) = hud.iter_mut().find(|e| e.id == "fps_display") {
+                fps.x = 0.64;
+                fps.y = 0.37;
+                fps.opacity = 0.55;
+            }
+            assert!(engine
+                .dispatch(EngineAction::SaveHudLayout {
+                    layout: hud,
+                    profile_name: None,
+                })
+                .ok);
+        }
+        {
+            let engine = AngelicEngine::init(&dir);
+            let snap = engine.snapshot();
+            assert!(snap.config.floating_window.auto_pause_visibility);
+            assert!(snap.config.floating_window.compact_menu);
+            assert_eq!(snap.config.floating_window.button_size_dp, 62);
+            assert!(!snap.config.general.notification_toasts);
+            assert!(snap.config.general.show_watermark);
+            let fps_mod = snap.modules.iter().find(|m| m.definition.id == "fps_display").unwrap();
+            assert!(fps_mod.state.enabled);
+            assert!(fps_mod.state.favorite);
+            let zoom_mod = snap.modules.iter().find(|m| m.definition.id == "zoom").unwrap();
+            assert_eq!(
+                zoom_mod.state.settings.get("zoom_level"),
+                Some(&angelic_modules::SettingValue::Int(28))
+            );
+            let fps_hud = snap.config.hud_layout.iter().find(|e| e.id == "fps_display").unwrap();
+            assert!((fps_hud.x - 0.64).abs() < 0.001);
+            assert!((fps_hud.y - 0.37).abs() < 0.001);
+            assert!((fps_hud.opacity - 0.55).abs() < 0.001);
+        }
+        let _ = fs::remove_dir_all(&dir);
+    }
 }

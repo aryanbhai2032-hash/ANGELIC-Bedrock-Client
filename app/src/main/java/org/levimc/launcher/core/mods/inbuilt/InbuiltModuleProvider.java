@@ -402,12 +402,15 @@ public final class InbuiltModuleProvider {
     private static void setEnabled(InbuiltModManager manager, UnifiedMod mod, boolean enabled) {
         manager.setInbuiltModEnabled(mod.getId(), enabled);
         InbuiltOverlayManager overlayManager = InbuiltOverlayManager.getInstance();
+        boolean effectiveEnabled = enabled;
         if (overlayManager != null) {
             overlayManager.handleModToggle(mod.getId(), enabled);
             if (enabled && ModIds.FPS_UNLOCKER.equals(mod.getId()) && !overlayManager.isModActive(mod.getId())) {
                 mod.applyEnabled(false);
+                effectiveEnabled = false;
             }
         }
+        com.angelic.core.AngelicSync.persistModuleToggleToEngine(manager.getAppContext(), mod.getId(), effectiveEnabled);
     }
 
     private static void setConfig(InbuiltModManager manager, UnifiedMod mod, UnifiedMod.ConfigEntry config,
@@ -422,7 +425,7 @@ public final class InbuiltModuleProvider {
                 if (overlayManager != null) overlayManager.openPojavControlsEditor();
                 break;
             case CFG_OVERLAY_SIZE:
-                manager.setOverlayButtonSize(mod.getId(), parseInt(value, manager.getOverlayButtonSize(mod.getId())));
+                manager.commitOverlayButtonSize(mod.getId(), parseInt(value, manager.getOverlayButtonSize(mod.getId())));
                 break;
             case CFG_OVERLAY_OPACITY:
                 manager.setOverlayOpacity(mod.getId(), parseInt(value, manager.getOverlayOpacity(mod.getId())));
@@ -435,6 +438,7 @@ public final class InbuiltModuleProvider {
                 break;
             case CFG_HIDE_LAUNCHER_HUD:
                 manager.setLauncherHudHideEnabled(parseBoolean(value));
+                com.angelic.core.AngelicSync.persistFloatingFromManager(manager.getAppContext());
                 InbuiltOverlayManager hudManager = InbuiltOverlayManager.getInstance();
                 if (hudManager != null) hudManager.refreshRuntimeVisibility();
                 break;
@@ -485,6 +489,7 @@ public final class InbuiltModuleProvider {
             default:
                 break;
         }
+        com.angelic.core.AngelicSync.persistModuleSettingToEngine(manager.getAppContext(), mod.getId(), config.key, value);
     }
 
     private static boolean setHotbarSlotConfig(InbuiltModManager manager, String key, String value) {

@@ -287,7 +287,10 @@ public class InbuiltOverlayManager {
             InbuiltModManager manager = InbuiltModManager.getInstance(activity);
             boolean applied = FpsUnlockerMod.configure(enabled, manager.getFpsUnlockerTarget());
             modActiveStates.put(modId, enabled && applied);
-            if (enabled && !applied) manager.setInbuiltModEnabled(modId, false);
+            if (enabled && !applied) {
+                manager.setInbuiltModEnabled(modId, false);
+                com.angelic.core.AngelicSync.persistModuleToggleToEngine(activity, modId, false);
+            }
             return;
         }
         boolean wasEnabled = modActiveStates.getOrDefault(modId, false);
@@ -870,6 +873,7 @@ public class InbuiltOverlayManager {
                 || ModIds.HOTBAR_SLOT.equals(modId) || ModIds.POJAV_CONTROLS.equals(modId)) {
             boolean enabled = !isModActive(modId);
             InbuiltModManager.getInstance(activity).setInbuiltModEnabled(modId, enabled);
+            com.angelic.core.AngelicSync.persistModuleToggleToEngine(activity, modId, enabled);
             handleModToggle(modId, enabled);
             refreshRuntimeVisibility();
             return;
@@ -1252,6 +1256,45 @@ public class InbuiltOverlayManager {
         }
     }
 
+    public void commitSelectedHudEditorButtonSize(int sizeDp) {
+        InbuiltModManager manager = InbuiltModManager.getInstance(activity);
+        if (selectedHudEditorOverlay != null) {
+            String configKey = selectedHudEditorOverlay.getOverlayConfigKey();
+            manager.commitOverlayButtonSize(configKey, sizeDp);
+            selectedHudEditorOverlay.applyConfigurationChanges();
+        } else if (selectedDisplayModId != null) {
+            manager.commitOverlayButtonSize(selectedDisplayModId, sizeDp);
+            if (selectedDisplayModId.equals(ModIds.FPS_DISPLAY) && fpsDisplayOverlay != null) {
+                fpsDisplayOverlay.applyConfigurationChanges();
+            } else if (selectedDisplayModId.equals(ModIds.CPS_DISPLAY) && cpsDisplayOverlay != null) {
+                cpsDisplayOverlay.applyConfigurationChanges();
+            }
+        }
+    }
+
+    public void commitHudLayout() {
+        InbuiltModManager manager = InbuiltModManager.getInstance(activity);
+        for (java.util.Map.Entry<String, BaseOverlayButton> entry : modOverlayMap.entrySet()) {
+            BaseOverlayButton btn = entry.getValue();
+            if (btn == null) continue;
+            manager.setOverlayPosition(entry.getKey(), btn.getCurrentX(), btn.getCurrentY());
+            manager.commitOverlayButtonSize(
+                    btn.getOverlayConfigKey(),
+                    manager.getOverlayButtonSize(btn.getOverlayConfigKey())
+            );
+        }
+        if (fpsDisplayOverlay != null) {
+            manager.setOverlayPosition(ModIds.FPS_DISPLAY, fpsDisplayOverlay.getCurrentX(), fpsDisplayOverlay.getCurrentY());
+            manager.commitOverlayButtonSize(ModIds.FPS_DISPLAY, manager.getOverlayButtonSize(ModIds.FPS_DISPLAY));
+        }
+        if (cpsDisplayOverlay != null) {
+            manager.setOverlayPosition(ModIds.CPS_DISPLAY, cpsDisplayOverlay.getCurrentX(), cpsDisplayOverlay.getCurrentY());
+            manager.commitOverlayButtonSize(ModIds.CPS_DISPLAY, manager.getOverlayButtonSize(ModIds.CPS_DISPLAY));
+        }
+        android.util.DisplayMetrics metrics = activity.getResources().getDisplayMetrics();
+        com.angelic.core.AngelicSync.persistHudDisplaysToEngine(activity, metrics.widthPixels, metrics.heightPixels);
+    }
+
     private void selectFirstHudEditorOverlay() {
         if (selectedHudEditorOverlay != null) {
             selectedHudEditorOverlay.setHudEditorSelected(true);
@@ -1320,6 +1363,7 @@ public class InbuiltOverlayManager {
             manager.setOverlayPosition(ModIds.CPS_DISPLAY, pos[0], pos[1]);
             cpsDisplayOverlay.updatePosition(pos[0], pos[1]);
         }
+        com.angelic.core.AngelicSync.persistHudDisplaysToEngine(activity, metrics.widthPixels, metrics.heightPixels);
         
         java.util.Set<String> explicitHudModules = new java.util.HashSet<>();
         ExternalModBridge.HudEditorElement[] hudElements = ExternalModBridge.getHudEditorElements();
