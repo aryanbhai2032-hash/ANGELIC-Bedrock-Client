@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.1.2] - 2026-12-31
+
+### Fixed
+- **Edit HUD Visibility Scope:** Stopped `AngelicInGameOverlays` from showing the floating `EDIT HUD` pill outside active Minecraft gameplay (no longer appears on launcher screens, Minecraft main menu, world selection screen, loading screens, or paused menu). Added `FloatingOverlayPolicy` checks inside `ModMenuOverlay.openUnifiedHudEditor()`, `InbuiltOverlayManager.setHudEditorMode(true)`, and `AngelicInGameOverlays.setEditMode(true)` requiring an active world (`PreloaderInput.isHudScreenOpen() || isPauseMenuOpen()`), and auto-exits the editor if the player leaves the world.
+- **Persistent Floating Access Icon:** Separated the expandable Floating Menu (`ModMenuOverlay`) from the draggable Floating Access Icon (`ModMenuButton`). Hiding the floating menu (`manualHidden = true` or in-menu `Hide Menu`) now collapses only the menu while keeping the access icon visible and tappable to reopen it. Added `WindowInsets` cutout/system-bar clamping in `OverlayBounds`, `LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES`, scaled touch slop, and `bringToFront()` safeguards.
+- **Floating Window Settings Preserved:** Kept all existing Floating Window settings options, labels, order, defaults, and preference keys 100% unchanged (`SettingsScreen.kt` untouched).
+
+### Changed
+- **New Official Application & Floating Icon Branding:** Replaced adaptive launcher icons (`ic_launcher`, `ic_launcher_foreground`, `ic_launcher_round` across `mdpi`–`xxxhdpi` + midnight-obsidian `ic_launcher_background.xml`) and the circular in-game floating access icon (`angelic_client_floating_icon.png`) directly from the supplied `ANGELIC CLIENT` circular emblem with subtle silver-gold halo glow.
+- Added unit tests in `FloatingOverlayPolicyTest.kt` verifying Edit HUD non-game gating and floating access icon separation.
+
 ## [2.1.0] - 2026-12-31
 
 ### Added

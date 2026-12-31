@@ -1,8 +1,25 @@
 {
   "schemaVersion": 1,
-  "headline": "ANGELIC v2.1.0",
-  "summary": "Complete obsidian-violet dark glass redesign, persistent blur & bloom, unified HUD editor repair, floating-window visibility controls, 6-stage startup splash, new adaptive icon, and compact LAVA-phone responsive layout.",
+  "headline": "ANGELIC v2.1.2",
+  "summary": "Fixed Edit HUD visibility outside active worlds, kept the circular floating access icon reachable when the menu is hidden, preserved all Floating Window settings, and updated app & floating icons to the new ANGELIC CLIENT emblem.",
   "sections": [
+    {
+      "title": "v2.1.2 - Edit HUD Gating, Floating Icon & Branding Update",
+      "items": [
+        {
+          "text": "Gated the Edit HUD pill and editor strictly to active Minecraft worlds (never appears on launcher screens, main menu, or world selection); auto-closes editor on world exit."
+        },
+        {
+          "text": "Separated the expandable Floating Menu from the Floating Access Icon so hiding the menu keeps the circular icon visible, draggable, and tappable to reopen it."
+        },
+        {
+          "text": "Preserved all existing Floating Window settings, keys, and defaults unchanged."
+        },
+        {
+          "text": "Replaced adaptive launcher icons and the in-game circular floating icon with the new ANGELIC CLIENT winged emblem with cutout/system-bar safe clamping."
+        }
+      ]
+    },
     {
       "title": "v2.1.0 - Complete Client Upgrade & HUD Editor Repair",
       "items": [

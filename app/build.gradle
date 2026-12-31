@@ -35,7 +35,7 @@ def curseForgeApiKey = localProperties.getProperty('curseforge.api_key', '').tri
 def curseForgeDebugApiKey = curseForgeApiKey
 
 def getGitTag() {
-    def tag = "2.1.0"
+    def tag = "2.1.2"
     try {
         def stdout = new ByteArrayOutputStream()
         exec {
