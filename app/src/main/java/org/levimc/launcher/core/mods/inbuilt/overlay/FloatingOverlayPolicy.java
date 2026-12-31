@@ -34,6 +34,22 @@ public final class FloatingOverlayPolicy {
     }
 
     /**
+     * When Module HUD Editor is active, ModMenuOverlay hosts the compact draggable
+     * hud_editor_tools toolbar, so hiding the access icon during edit mode must NOT
+     * close ModMenuOverlay.
+     */
+    public static boolean shouldCloseFloatingMenu(
+            boolean showAccessIcon,
+            boolean manualHidden,
+            boolean editingModuleHud
+    ) {
+        if (editingModuleHud) {
+            return false;
+        }
+        return shouldCloseFloatingMenu(showAccessIcon, manualHidden);
+    }
+
+    /**
      * v2.1.1: The automatic top-center Edit HUD pill is completely removed so no unwanted
      * editing button is ever injected onto gameplay, menu, or pause screens.
      * The HUD Editor is opened only explicitly through the ANGELIC interface.

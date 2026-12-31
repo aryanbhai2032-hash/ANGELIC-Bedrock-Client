@@ -1370,13 +1370,14 @@ public class ModMenuOverlay {
             else handler.post(clean);
         };
         
-        View menuContainer = overlayView.findViewById(R.id.mod_menu_container);
+        View rootToFade = overlayView;
+        View menuContainer = rootToFade.findViewById(R.id.mod_menu_container);
         if (menuContainer != null && menuContainer.getVisibility() == View.VISIBLE) {
             animateMenuExit(menuContainer, performHide);
+            rootToFade.animate().alpha(0f).setDuration(160).start();
         } else {
             performHide.run();
         }
-        overlayView.animate().alpha(0f).setDuration(160).start();
     }
     
     public boolean isShowing() {

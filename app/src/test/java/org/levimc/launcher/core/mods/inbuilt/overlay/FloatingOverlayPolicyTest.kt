@@ -90,4 +90,15 @@ class FloatingOverlayPolicyTest {
         assertTrue(FloatingOverlayPolicy.shouldShowLegacyModuleOverlay(false, false, false, false, true))
         assertFalse(FloatingOverlayPolicy.shouldShowLegacyModuleOverlay(false, false, true, true, false))
     }
+
+    @Test
+    fun floatingMenuWindowStaysOpenWhileHostingModuleHudEditor() {
+        // While editing module HUD, showAccessIcon is false, but ModMenuOverlay hosts hud_editor_tools
+        assertFalse(FloatingOverlayPolicy.shouldCloseFloatingMenu(false, false, true))
+        assertFalse(FloatingOverlayPolicy.shouldCloseFloatingMenu(false, true, true))
+        // Outside module HUD editor, losing the access icon or manual hide closes the menu
+        assertTrue(FloatingOverlayPolicy.shouldCloseFloatingMenu(false, false, false))
+        assertTrue(FloatingOverlayPolicy.shouldCloseFloatingMenu(true, true, false))
+        assertFalse(FloatingOverlayPolicy.shouldCloseFloatingMenu(true, false, false))
+    }
 }

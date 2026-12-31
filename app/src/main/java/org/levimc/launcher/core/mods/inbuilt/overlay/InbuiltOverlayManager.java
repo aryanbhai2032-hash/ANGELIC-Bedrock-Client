@@ -1490,7 +1490,7 @@ public class InbuiltOverlayManager {
                             manager.getOverlayPositionY(ModIds.MOD_MENU, baseY));
                 }
                 modMenuButton.setVisibility(visibility);
-                if (isModMenuShowing() && FloatingOverlayPolicy.shouldCloseFloatingMenu(showAccessIcon, manualHidden)) {
+                if (isModMenuShowing() && FloatingOverlayPolicy.shouldCloseFloatingMenu(showAccessIcon, manualHidden, editingModuleHud)) {
                     hideModMenu();
                 }
             }
