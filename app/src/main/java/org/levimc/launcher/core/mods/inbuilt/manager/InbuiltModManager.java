@@ -52,6 +52,7 @@ public class InbuiltModManager {
     private static final String KEY_HOTBAR_ITEM_ICONS = "hotbar_item_icons";
     private static final String KEY_HOTBAR_ITEM_COUNTS = "hotbar_item_counts";
     private static final String KEY_HOTBAR_SLOT_ENABLED_PREFIX = "hotbar_slot_enabled_";
+    private static final String KEY_INITIAL_SEED_DONE = "angelic_initial_seed_done";
     private static final int DEFAULT_OVERLAY_BUTTON_SIZE = 56;
     private static final int DEFAULT_OVERLAY_OPACITY = 100;
     private static final int MIN_MOD_MENU_OPACITY = 60;
@@ -63,12 +64,14 @@ public class InbuiltModManager {
     private static final int DEFAULT_GYRO_DEADZONE = 5;
 
     private static volatile InbuiltModManager instance;
+    private final Context appContext;
     private final SharedPreferences prefs;
     private final AtomicLong overlayVisibilityRevision = new AtomicLong(1L);
     private final SharedPreferences.OnSharedPreferenceChangeListener preferenceListener;
 
     private InbuiltModManager(Context context) {
-        prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        appContext = context.getApplicationContext();
+        prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         preferenceListener = (sharedPreferences, key) -> {
             if (KEY_PAUSE_MENU_ONLY.equals(key) ||
                     KEY_FLOATING_MASTER_ENABLED.equals(key) ||
@@ -93,12 +96,115 @@ public class InbuiltModManager {
         return instance;
     }
 
+    public Context getAppContext() {
+        return appContext;
+    }
+
+    public boolean isInitialSeedDone() {
+        return prefs.getBoolean(KEY_INITIAL_SEED_DONE, false);
+    }
+
+    public void setInitialSeedDone(boolean done) {
+        prefs.edit().putBoolean(KEY_INITIAL_SEED_DONE, done).commit();
+    }
+
+    public boolean hasAnyUserPrefs() {
+        for (String key : prefs.getAll().keySet()) {
+            if (!KEY_INITIAL_SEED_DONE.equals(key)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public boolean hasInbuiltModEnabled(String modId) {
+        return modId != null && !modId.isEmpty() && prefs.contains(KEY_INBUILT_MOD_ENABLED_PREFIX + modId);
+    }
+
+    public boolean hasFavoritesSet() {
+        return prefs.contains(KEY_FAVORITE_MOD_KEYS);
+    }
+
+    public boolean hasOverlayPosition(String modId) {
+        return modId != null && !modId.isEmpty()
+                && prefs.contains(KEY_OVERLAY_POSITION_X_PREFIX + modId)
+                && prefs.contains(KEY_OVERLAY_POSITION_Y_PREFIX + modId);
+    }
+
+    public boolean hasOverlayOpacity(String modId) {
+        return modId != null && !modId.isEmpty() && prefs.contains(KEY_OVERLAY_OPACITY_PREFIX + modId);
+    }
+
+    public boolean hasNotificationsEnabled() {
+        return prefs.contains(KEY_NOTIFICATIONS_ENABLED);
+    }
+
+    public boolean hasLauncherHudHideEnabled() {
+        return prefs.contains(KEY_HIDE_LAUNCHER_HUD);
+    }
+
+    public boolean hasFloatingMasterEnabled() {
+        return prefs.contains(KEY_FLOATING_MASTER_ENABLED);
+    }
+
+    public boolean hasFloatingManualHidden() {
+        return prefs.contains(KEY_FLOATING_MANUAL_HIDDEN);
+    }
+
+    public boolean hasFloatingAutoPauseVisibility() {
+        return prefs.contains(KEY_FLOATING_AUTO_PAUSE_VIS) || prefs.contains(KEY_PAUSE_MENU_ONLY);
+    }
+
+    public boolean hasFloatingButtonPos() {
+        return prefs.contains(KEY_FLOATING_BTN_X_NORM) && prefs.contains(KEY_FLOATING_BTN_Y_NORM);
+    }
+
+    public boolean hasFloatingButtonSizeDp() {
+        return prefs.contains(KEY_FLOATING_BTN_SIZE_DP);
+    }
+
+    public boolean hasModMenuOpacity() {
+        return prefs.contains(KEY_MOD_MENU_OPACITY);
+    }
+
+    public boolean hasModMenuButtonOpacity() {
+        return prefs.contains(KEY_MOD_MENU_BUTTON_OPACITY);
+    }
+
+    public boolean hasModMenuCompact() {
+        return prefs.contains(KEY_MOD_MENU_COMPACT);
+    }
+
+    public boolean hasZoomLevel() {
+        return prefs.contains(KEY_ZOOM_LEVEL);
+    }
+
+    public boolean hasZoomTransitionDuration() {
+        return prefs.contains(KEY_ZOOM_TRANSITION_DURATION);
+    }
+
+    public boolean hasFpsUnlockerTarget() {
+        return prefs.contains(KEY_FPS_UNLOCKER_TARGET);
+    }
+
+    public boolean hasGyroSensitivityMultiplier() {
+        return prefs.contains(KEY_GYRO_SENSITIVITY_MULTIPLIER);
+    }
+
+    public boolean hasGyroDeadzone() {
+        return prefs.contains(KEY_GYRO_DEADZONE);
+    }
+
+    public boolean hasCursorSensitivity() {
+        return prefs.contains(KEY_CURSOR_SENSITIVITY);
+    }
+
     public int getAutoSprintKeybind() {
         return prefs.getInt(KEY_AUTOSPRINT_KEY, KeyEvent.KEYCODE_CTRL_LEFT);
     }
 
     public void setAutoSprintKeybind(int keyCode) {
-        prefs.edit().putInt(KEY_AUTOSPRINT_KEY, keyCode).apply();
+        prefs.edit().putInt(KEY_AUTOSPRINT_KEY, keyCode).commit();
     }
 
     public int getDefaultInbuiltModKeybind(String modId) {
@@ -119,7 +225,7 @@ public class InbuiltModManager {
         int value = Math.max(KeyEvent.KEYCODE_UNKNOWN, keyCode);
         if (ModIds.ZOOM.equals(modId)) setZoomKeybind(value);
         else if (ModIds.AUTO_SPRINT.equals(modId)) setAutoSprintKeybind(value);
-        else prefs.edit().putInt(KEY_INBUILT_KEYBIND_PREFIX + modId, value).apply();
+        else prefs.edit().putInt(KEY_INBUILT_KEYBIND_PREFIX + modId, value).commit();
     }
 
     private String sharedOverlaySettingsId(String modId) {
@@ -141,6 +247,10 @@ public class InbuiltModManager {
         prefs.edit().putInt(KEY_OVERLAY_BUTTON_SIZE_PREFIX + modId, sizeDp).apply();
     }
 
+    public void commitOverlayButtonSize(String modId, int sizeDp) {
+        prefs.edit().putInt(KEY_OVERLAY_BUTTON_SIZE_PREFIX + modId, sizeDp).commit();
+    }
+
     public int getOverlayOpacity(String modId) {
         String key = KEY_OVERLAY_OPACITY_PREFIX + modId;
         if (prefs.contains(key)) return prefs.getInt(key, DEFAULT_OVERLAY_OPACITY);
@@ -152,7 +262,7 @@ public class InbuiltModManager {
     }
 
     public void setOverlayOpacity(String modId, int opacity) {
-        prefs.edit().putInt(KEY_OVERLAY_OPACITY_PREFIX + modId, Math.max(0, Math.min(100, opacity))).apply();
+        prefs.edit().putInt(KEY_OVERLAY_OPACITY_PREFIX + modId, Math.max(0, Math.min(100, opacity))).commit();
     }
 
     public boolean isLauncherHudHideEnabled() {
@@ -160,7 +270,7 @@ public class InbuiltModManager {
     }
 
     public void setLauncherHudHideEnabled(boolean enabled) {
-        prefs.edit().putBoolean(KEY_HIDE_LAUNCHER_HUD, enabled).apply();
+        prefs.edit().putBoolean(KEY_HIDE_LAUNCHER_HUD, enabled).commit();
     }
 
     public boolean isNotificationsEnabled() {
@@ -168,7 +278,7 @@ public class InbuiltModManager {
     }
 
     public void setNotificationsEnabled(boolean enabled) {
-        prefs.edit().putBoolean(KEY_NOTIFICATIONS_ENABLED, enabled).apply();
+        prefs.edit().putBoolean(KEY_NOTIFICATIONS_ENABLED, enabled).commit();
     }
 
     public int getModMenuOpacity() {
@@ -179,6 +289,10 @@ public class InbuiltModManager {
         prefs.edit().putInt(KEY_MOD_MENU_OPACITY, Math.max(MIN_MOD_MENU_OPACITY, Math.min(100, opacity))).apply();
     }
 
+    public void commitModMenuOpacity(int opacity) {
+        prefs.edit().putInt(KEY_MOD_MENU_OPACITY, Math.max(MIN_MOD_MENU_OPACITY, Math.min(100, opacity))).commit();
+    }
+
     public int getModMenuButtonOpacity() {
         return prefs.getInt(KEY_MOD_MENU_BUTTON_OPACITY, DEFAULT_OVERLAY_OPACITY);
     }
@@ -187,12 +301,16 @@ public class InbuiltModManager {
         prefs.edit().putInt(KEY_MOD_MENU_BUTTON_OPACITY, Math.max(0, Math.min(100, opacity))).apply();
     }
 
+    public void commitModMenuButtonOpacity(int opacity) {
+        prefs.edit().putInt(KEY_MOD_MENU_BUTTON_OPACITY, Math.max(0, Math.min(100, opacity))).commit();
+    }
+
     public boolean isModMenuCompact() {
         return prefs.getBoolean(KEY_MOD_MENU_COMPACT, false);
     }
 
     public void setModMenuCompact(boolean compact) {
-        prefs.edit().putBoolean(KEY_MOD_MENU_COMPACT, compact).apply();
+        prefs.edit().putBoolean(KEY_MOD_MENU_COMPACT, compact).commit();
     }
 
     public int getModMenuKeybind() {
@@ -200,7 +318,7 @@ public class InbuiltModManager {
     }
 
     public void setModMenuKeybind(int keyCode) {
-        prefs.edit().putInt(KEY_MOD_MENU_KEYBIND, Math.max(KeyEvent.KEYCODE_UNKNOWN, keyCode)).apply();
+        prefs.edit().putInt(KEY_MOD_MENU_KEYBIND, Math.max(KeyEvent.KEYCODE_UNKNOWN, keyCode)).commit();
     }
 
     public boolean isPauseMenuOnly() {
@@ -208,7 +326,10 @@ public class InbuiltModManager {
     }
 
     public void setPauseMenuOnly(boolean enabled) {
-        prefs.edit().putBoolean(KEY_PAUSE_MENU_ONLY, enabled).apply();
+        prefs.edit()
+                .putBoolean(KEY_PAUSE_MENU_ONLY, enabled)
+                .putBoolean(KEY_FLOATING_AUTO_PAUSE_VIS, enabled)
+                .commit();
     }
 
     public boolean isFloatingMasterEnabled() {
@@ -216,7 +337,7 @@ public class InbuiltModManager {
     }
 
     public void setFloatingMasterEnabled(boolean enabled) {
-        prefs.edit().putBoolean(KEY_FLOATING_MASTER_ENABLED, enabled).apply();
+        prefs.edit().putBoolean(KEY_FLOATING_MASTER_ENABLED, enabled).commit();
     }
 
     public boolean isFloatingManualHidden() {
@@ -224,7 +345,7 @@ public class InbuiltModManager {
     }
 
     public void setFloatingManualHidden(boolean hidden) {
-        prefs.edit().putBoolean(KEY_FLOATING_MANUAL_HIDDEN, hidden).apply();
+        prefs.edit().putBoolean(KEY_FLOATING_MANUAL_HIDDEN, hidden).commit();
     }
 
     public boolean isFloatingAutoPauseVisibility() {
@@ -232,7 +353,10 @@ public class InbuiltModManager {
     }
 
     public void setFloatingAutoPauseVisibility(boolean enabled) {
-        prefs.edit().putBoolean(KEY_FLOATING_AUTO_PAUSE_VIS, enabled).apply();
+        prefs.edit()
+                .putBoolean(KEY_FLOATING_AUTO_PAUSE_VIS, enabled)
+                .putBoolean(KEY_PAUSE_MENU_ONLY, enabled)
+                .commit();
     }
 
     public boolean isFloatingShowEditHudPill() {
@@ -240,7 +364,7 @@ public class InbuiltModManager {
     }
 
     public void setFloatingShowEditHudPill(boolean enabled) {
-        prefs.edit().putBoolean(KEY_FLOATING_EDIT_HUD_PILL, enabled).apply();
+        prefs.edit().putBoolean(KEY_FLOATING_EDIT_HUD_PILL, enabled).commit();
     }
 
     public float getFloatingButtonXNorm() {
@@ -255,7 +379,7 @@ public class InbuiltModManager {
         prefs.edit()
                 .putFloat(KEY_FLOATING_BTN_X_NORM, Math.max(0f, Math.min(0.95f, xNorm)))
                 .putFloat(KEY_FLOATING_BTN_Y_NORM, Math.max(0f, Math.min(0.92f, yNorm)))
-                .apply();
+                .commit();
     }
 
     public int getFloatingButtonSizeDp() {
@@ -263,7 +387,7 @@ public class InbuiltModManager {
     }
 
     public void setFloatingButtonSizeDp(int sizeDp) {
-        prefs.edit().putInt(KEY_FLOATING_BTN_SIZE_DP, Math.max(40, Math.min(72, sizeDp))).apply();
+        prefs.edit().putInt(KEY_FLOATING_BTN_SIZE_DP, Math.max(40, Math.min(72, sizeDp))).commit();
     }
 
     public Set<String> getFavoriteModKeys() {
@@ -278,7 +402,7 @@ public class InbuiltModManager {
         } else {
             favorites.remove(favoriteKey);
         }
-        prefs.edit().putStringSet(KEY_FAVORITE_MOD_KEYS, favorites).apply();
+        prefs.edit().putStringSet(KEY_FAVORITE_MOD_KEYS, favorites).commit();
     }
 
     public boolean resolveInbuiltModEnabled(String modId, boolean defaultEnabled) {
@@ -288,14 +412,14 @@ public class InbuiltModManager {
 
     public void setInbuiltModEnabled(String modId, boolean enabled) {
         if (modId == null || modId.isEmpty()) return;
-        prefs.edit().putBoolean(KEY_INBUILT_MOD_ENABLED_PREFIX + modId, enabled).apply();
+        prefs.edit().putBoolean(KEY_INBUILT_MOD_ENABLED_PREFIX + modId, enabled).commit();
     }
 
     public boolean resolveExternalModuleEnabled(String moduleId, boolean defaultEnabled) {
         if (moduleId == null || moduleId.isEmpty()) return defaultEnabled;
         String key = KEY_EXTERNAL_MODULE_ENABLED_PREFIX + moduleId;
         if (!prefs.contains(key)) {
-            prefs.edit().putBoolean(key, defaultEnabled).apply();
+            prefs.edit().putBoolean(key, defaultEnabled).commit();
             return defaultEnabled;
         }
         return prefs.getBoolean(key, defaultEnabled);
@@ -303,7 +427,7 @@ public class InbuiltModManager {
 
     public void setExternalModuleEnabled(String moduleId, boolean enabled) {
         if (moduleId == null || moduleId.isEmpty()) return;
-        prefs.edit().putBoolean(KEY_EXTERNAL_MODULE_ENABLED_PREFIX + moduleId, enabled).apply();
+        prefs.edit().putBoolean(KEY_EXTERNAL_MODULE_ENABLED_PREFIX + moduleId, enabled).commit();
     }
 
     public int getFpsUnlockerTarget() {
@@ -311,20 +435,20 @@ public class InbuiltModManager {
     }
 
     public void setFpsUnlockerTarget(int target) {
-        prefs.edit().putInt(KEY_FPS_UNLOCKER_TARGET, Math.max(0, Math.min(MAX_TARGET_FPS, target))).apply();
+        prefs.edit().putInt(KEY_FPS_UNLOCKER_TARGET, Math.max(0, Math.min(MAX_TARGET_FPS, target))).commit();
     }
 
     public int getZoomLevel() {
         try {
             return prefs.getInt(KEY_ZOOM_LEVEL, DEFAULT_ZOOM_LEVEL);
         } catch (ClassCastException e) {
-            prefs.edit().remove(KEY_ZOOM_LEVEL).apply();
+            prefs.edit().remove(KEY_ZOOM_LEVEL).commit();
             return DEFAULT_ZOOM_LEVEL;
         }
     }
 
     public void setZoomLevel(int level) {
-        prefs.edit().putInt(KEY_ZOOM_LEVEL, Math.max(-20, Math.min(100, level))).apply();
+        prefs.edit().putInt(KEY_ZOOM_LEVEL, Math.max(-20, Math.min(100, level))).commit();
     }
 
     public int getZoomKeybind() {
@@ -332,7 +456,7 @@ public class InbuiltModManager {
     }
 
     public void setZoomKeybind(int keyCode) {
-        prefs.edit().putInt(KEY_ZOOM_KEYBIND, keyCode).apply();
+        prefs.edit().putInt(KEY_ZOOM_KEYBIND, keyCode).commit();
     }
 
     public int getZoomTransitionDuration() {
@@ -340,7 +464,7 @@ public class InbuiltModManager {
     }
 
     public void setZoomTransitionDuration(int duration) {
-        prefs.edit().putInt(KEY_ZOOM_TRANSITION_DURATION, Math.max(0, Math.min(1000, duration))).apply();
+        prefs.edit().putInt(KEY_ZOOM_TRANSITION_DURATION, Math.max(0, Math.min(1000, duration))).commit();
     }
 
     public int getCursorSensitivity() {
@@ -348,7 +472,7 @@ public class InbuiltModManager {
     }
 
     public void setCursorSensitivity(int sensitivity) {
-        prefs.edit().putInt(KEY_CURSOR_SENSITIVITY, Math.max(10, Math.min(300, sensitivity))).apply();
+        prefs.edit().putInt(KEY_CURSOR_SENSITIVITY, Math.max(10, Math.min(300, sensitivity))).commit();
     }
 
     public int getOverlayPositionX(String modId, int defaultX) {
@@ -363,7 +487,15 @@ public class InbuiltModManager {
         prefs.edit()
             .putInt(KEY_OVERLAY_POSITION_X_PREFIX + modId, x)
             .putInt(KEY_OVERLAY_POSITION_Y_PREFIX + modId, y)
-            .apply();
+            .commit();
+    }
+
+    public void clearOverlayPosition(String modId) {
+        if (modId == null || modId.isEmpty()) return;
+        prefs.edit()
+                .remove(KEY_OVERLAY_POSITION_X_PREFIX + modId)
+                .remove(KEY_OVERLAY_POSITION_Y_PREFIX + modId)
+                .commit();
     }
 
     public boolean isOverlayLocked(String modId) {
@@ -371,7 +503,7 @@ public class InbuiltModManager {
     }
 
     public void setOverlayLocked(String modId, boolean locked) {
-        prefs.edit().putBoolean(KEY_OVERLAY_LOCK_PREFIX + sharedOverlaySettingsId(modId), locked).apply();
+        prefs.edit().putBoolean(KEY_OVERLAY_LOCK_PREFIX + sharedOverlaySettingsId(modId), locked).commit();
     }
 
     public boolean isOverlayShowEverywhere(String modId) {
@@ -379,7 +511,7 @@ public class InbuiltModManager {
     }
 
     public void setOverlayShowEverywhere(String modId, boolean showEverywhere) {
-        prefs.edit().putBoolean(KEY_OVERLAY_SHOW_EVERYWHERE_PREFIX + sharedOverlaySettingsId(modId), showEverywhere).apply();
+        prefs.edit().putBoolean(KEY_OVERLAY_SHOW_EVERYWHERE_PREFIX + sharedOverlaySettingsId(modId), showEverywhere).commit();
     }
 
     public void clearOverlaySettings(String modId) {
@@ -391,7 +523,7 @@ public class InbuiltModManager {
                 .remove(KEY_OVERLAY_POSITION_Y_PREFIX + modId)
                 .remove(KEY_OVERLAY_LOCK_PREFIX + modId)
                 .remove(KEY_OVERLAY_SHOW_EVERYWHERE_PREFIX + modId)
-                .apply();
+                .commit();
         overlayVisibilityRevision.incrementAndGet();
     }
 
@@ -404,7 +536,7 @@ public class InbuiltModManager {
     }
 
     public void setGyroSensitivityMultiplier(int multiplier) {
-        prefs.edit().putInt(KEY_GYRO_SENSITIVITY_MULTIPLIER, Math.max(25, Math.min(5000, multiplier))).apply();
+        prefs.edit().putInt(KEY_GYRO_SENSITIVITY_MULTIPLIER, Math.max(25, Math.min(5000, multiplier))).commit();
     }
 
     public int getGyroSensitivityX() {
@@ -412,7 +544,7 @@ public class InbuiltModManager {
     }
 
     public void setGyroSensitivityX(int sensitivity) {
-        prefs.edit().putInt(KEY_GYRO_SENSITIVITY_X, Math.max(10, Math.min(300, sensitivity))).apply();
+        prefs.edit().putInt(KEY_GYRO_SENSITIVITY_X, Math.max(10, Math.min(300, sensitivity))).commit();
     }
 
     public int getGyroSensitivityY() {
@@ -420,7 +552,7 @@ public class InbuiltModManager {
     }
 
     public void setGyroSensitivityY(int sensitivity) {
-        prefs.edit().putInt(KEY_GYRO_SENSITIVITY_Y, Math.max(10, Math.min(300, sensitivity))).apply();
+        prefs.edit().putInt(KEY_GYRO_SENSITIVITY_Y, Math.max(10, Math.min(300, sensitivity))).commit();
     }
 
     public boolean isGyroInvertX() {
@@ -428,7 +560,7 @@ public class InbuiltModManager {
     }
 
     public void setGyroInvertX(boolean invert) {
-        prefs.edit().putBoolean(KEY_GYRO_INVERT_X, invert).apply();
+        prefs.edit().putBoolean(KEY_GYRO_INVERT_X, invert).commit();
     }
 
     public boolean isGyroInvertY() {
@@ -436,7 +568,7 @@ public class InbuiltModManager {
     }
 
     public void setGyroInvertY(boolean invert) {
-        prefs.edit().putBoolean(KEY_GYRO_INVERT_Y, invert).apply();
+        prefs.edit().putBoolean(KEY_GYRO_INVERT_Y, invert).commit();
     }
 
     public int getGyroDeadzone() {
@@ -444,14 +576,14 @@ public class InbuiltModManager {
     }
 
     public void setGyroDeadzone(int deadzone) {
-        prefs.edit().putInt(KEY_GYRO_DEADZONE, Math.max(0, Math.min(100, deadzone))).apply();
+        prefs.edit().putInt(KEY_GYRO_DEADZONE, Math.max(0, Math.min(100, deadzone))).commit();
     }
     public boolean isHotbarItemIconsEnabled() {
         return prefs.getBoolean(KEY_HOTBAR_ITEM_ICONS, false);
     }
 
     public void setHotbarItemIconsEnabled(boolean enabled) {
-        prefs.edit().putBoolean(KEY_HOTBAR_ITEM_ICONS, enabled).apply();
+        prefs.edit().putBoolean(KEY_HOTBAR_ITEM_ICONS, enabled).commit();
     }
 
     public boolean isHotbarItemCountsEnabled() {
@@ -459,7 +591,7 @@ public class InbuiltModManager {
     }
 
     public void setHotbarItemCountsEnabled(boolean enabled) {
-        prefs.edit().putBoolean(KEY_HOTBAR_ITEM_COUNTS, enabled).apply();
+        prefs.edit().putBoolean(KEY_HOTBAR_ITEM_COUNTS, enabled).commit();
     }
 
     public boolean isHotbarSlotEnabled(int slot) {
@@ -469,7 +601,7 @@ public class InbuiltModManager {
 
     public void setHotbarSlotEnabled(int slot, boolean enabled) {
         if (slot < 1 || slot > 9) return;
-        prefs.edit().putBoolean(KEY_HOTBAR_SLOT_ENABLED_PREFIX + slot, enabled).apply();
+        prefs.edit().putBoolean(KEY_HOTBAR_SLOT_ENABLED_PREFIX + slot, enabled).commit();
     }
 
 }

@@ -369,7 +369,13 @@ public class ModMenuOverlay {
                 public void onStartTrackingTouch(SeekBar seekBar) {}
 
                 @Override
-                public void onStopTrackingTouch(SeekBar seekBar) {}
+                public void onStopTrackingTouch(SeekBar seekBar) {
+                    if (updatingHudButtonSize) return;
+                    InbuiltOverlayManager manager = InbuiltOverlayManager.getInstance();
+                    if (manager != null) {
+                        manager.commitSelectedHudEditorButtonSize(seekBar.getProgress());
+                    }
+                }
             });
             updateHudEditorSizeControls(0);
         }
@@ -476,6 +482,7 @@ public class ModMenuOverlay {
         notificationsSwitch.setChecked(modManager.isNotificationsEnabled());
         notificationsSwitch.setOnCheckedChangeListener((btn, checked) -> {
             modManager.setNotificationsEnabled(checked);
+            com.angelic.core.AngelicSync.persistFloatingFromManager(activity);
             if (!checked) notificationManager.hideAll();
         });
 
@@ -483,6 +490,7 @@ public class ModMenuOverlay {
             pauseMenuOnlySwitch.setChecked(modManager.isPauseMenuOnly());
             pauseMenuOnlySwitch.setOnCheckedChangeListener((btn, checked) -> {
                 modManager.setPauseMenuOnly(checked);
+                com.angelic.core.AngelicSync.persistFloatingFromManager(activity);
                 if (InbuiltOverlayManager.getInstance() != null) InbuiltOverlayManager.getInstance().refreshRuntimeVisibility();
             });
         }
@@ -498,6 +506,7 @@ public class ModMenuOverlay {
             compactModeSwitch.setChecked(compactMode);
             compactModeSwitch.setOnCheckedChangeListener((btn, checked) -> {
                 modManager.setModMenuCompact(checked);
+                com.angelic.core.AngelicSync.persistFloatingFromManager(activity);
                 setCompactMode(checked);
                 rebuildAppearance();
             });
@@ -520,7 +529,10 @@ public class ModMenuOverlay {
             @Override
             public void onStartTrackingTouch(android.widget.SeekBar seekBar) {}
             @Override
-            public void onStopTrackingTouch(android.widget.SeekBar seekBar) {}
+            public void onStopTrackingTouch(android.widget.SeekBar seekBar) {
+                modManager.commitModMenuOpacity(seekBar.getProgress());
+                com.angelic.core.AngelicSync.persistFloatingFromManager(activity);
+            }
         });
 
         modMenuButtonOpacitySeekBar = overlayView.findViewById(R.id.seekbar_mod_menu_button_opacity);
@@ -542,7 +554,10 @@ public class ModMenuOverlay {
             @Override
             public void onStartTrackingTouch(android.widget.SeekBar seekBar) {}
             @Override
-            public void onStopTrackingTouch(android.widget.SeekBar seekBar) {}
+            public void onStopTrackingTouch(android.widget.SeekBar seekBar) {
+                modManager.commitModMenuButtonOpacity(seekBar.getProgress());
+                com.angelic.core.AngelicSync.persistFloatingFromManager(activity);
+            }
         });
         
         applyMenuOpacity();
@@ -584,6 +599,12 @@ public class ModMenuOverlay {
             @Override
             public void onFavoriteChanged(UnifiedMod mod, boolean favorite) {
                 InbuiltModManager.getInstance(activity).setModFavorite(mod.getStableKey(), favorite);
+                com.angelic.core.AngelicSync.persistModuleFavoriteToEngine(
+                        activity,
+                        mod.getId(),
+                        mod.getSource() == UnifiedMod.Source.INBUILT,
+                        favorite
+                );
                 if (favorite) {
                     favoriteKeys.add(mod.getStableKey());
                 } else {
@@ -1015,6 +1036,8 @@ public class ModMenuOverlay {
         if (overlayManager != null) {
             if (revert) {
                 overlayManager.restoreHudSnapshot();
+            } else {
+                overlayManager.commitHudLayout();
             }
             overlayManager.setHudEditorSelectionListener(null);
             overlayManager.setHudEditorMode(false);

@@ -85,12 +85,13 @@ class AngelicMainActivity : ComponentActivity() {
             minecraftLauncher = MinecraftLauncher(this)
 
             val initial = AngelicBridge.ensureInitialized(applicationContext)
-            try {
-                AngelicSync.syncSnapshotToLauncher(applicationContext, initial)
+            val syncedInitial = try {
+                AngelicSync.syncOnStartupOrLaunch(applicationContext, initial)
             } catch (t: Throwable) {
-                AngelicCrashLogger.recordNonFatal(applicationContext, "AngelicSync.syncSnapshotToLauncher", t)
+                AngelicCrashLogger.recordNonFatal(applicationContext, "AngelicSync.syncOnStartupOrLaunch", t)
+                initial
             }
-            snapshotState.value = initial
+            snapshotState.value = syncedInitial
             deviceState.value = AngelicSync.readDeviceAndGameStatus(this)
 
             setContent {
@@ -117,26 +118,94 @@ class AngelicMainActivity : ComponentActivity() {
                         device = dev,
                         toastMessage = toast,
                         onLaunchMinecraft = { launchMinecraft() },
-                        onUpdateConfig = { cfg -> applyDispatch(AngelicBridge.saveConfig(cfg)) },
-                        onToggleModule = { id, on -> applyDispatch(AngelicBridge.toggleModule(id, on)) },
-                        onFavoriteModule = { id, fav -> applyDispatch(AngelicBridge.setModuleFavorite(id, fav)) },
-                        onSetModuleSetting = { id, key, type, value ->
-                            applyDispatch(AngelicBridge.setModuleSetting(id, key, type, value))
+                        onUpdateConfig = { cfg ->
+                            val prev = snapshotState.value.config
+                            val res = AngelicBridge.saveConfig(cfg)
+                            applyDispatch(res) { next ->
+                                AngelicSync.syncConfigDeltaToLauncher(applicationContext, prev, next.config, forceOverwrite = false)
+                            }
                         },
-                        onResetModule = { id -> applyDispatch(AngelicBridge.resetModule(id)) },
-                        onSaveHud = { layout, name -> applyDispatch(AngelicBridge.saveHudLayout(layout, name)) },
-                        onResetHud = { applyDispatch(AngelicBridge.resetHudLayout()) },
+                        onToggleModule = { id, on ->
+                            val res = AngelicBridge.toggleModule(id, on)
+                            applyDispatch(res) {
+                                AngelicSync.syncModuleToggleToLauncher(applicationContext, id, on)
+                            }
+                        },
+                        onFavoriteModule = { id, fav ->
+                            val res = AngelicBridge.setModuleFavorite(id, fav)
+                            applyDispatch(res) {
+                                AngelicSync.syncModuleFavoriteToLauncher(applicationContext, id, fav)
+                            }
+                        },
+                        onSetModuleSetting = { id, key, type, value ->
+                            val res = AngelicBridge.setModuleSetting(id, key, type, value)
+                            applyDispatch(res) {
+                                AngelicSync.syncModuleSettingToLauncher(applicationContext, id, key, value)
+                            }
+                        },
+                        onResetModule = { id ->
+                            val res = AngelicBridge.resetModule(id)
+                            applyDispatch(res) { next ->
+                                AngelicSync.syncSingleModuleToLauncher(
+                                    applicationContext,
+                                    id,
+                                    next.modules.firstOrNull { it.definition.id == id }
+                                )
+                            }
+                        },
+                        onSaveHud = { layout, name ->
+                            val prevHud = snapshotState.value.config.hudLayout
+                            val res = AngelicBridge.saveHudLayout(layout, name)
+                            applyDispatch(res) { next ->
+                                AngelicSync.syncHudDeltaToLauncher(
+                                    applicationContext,
+                                    prevHud,
+                                    next.config.hudLayout,
+                                    forcePositions = !name.isNullOrBlank()
+                                )
+                            }
+                        },
+                        onResetHud = {
+                            val res = AngelicBridge.resetHudLayout()
+                            applyDispatch(res) { next ->
+                                AngelicSync.clearAndResetHudDisplays(applicationContext, next.config.hudLayout)
+                            }
+                        },
                         onCreateProfile = { name, desc -> applyDispatch(AngelicBridge.createProfile(name, desc)) },
                         onRenameProfile = { id, name -> applyDispatch(AngelicBridge.renameProfile(id, name)) },
                         onDuplicateProfile = { id -> applyDispatch(AngelicBridge.duplicateProfile(id)) },
-                        onDeleteProfile = { id -> applyDispatch(AngelicBridge.deleteProfile(id)) },
-                        onActivateProfile = { id -> applyDispatch(AngelicBridge.activateProfile(id)) },
+                        onDeleteProfile = { id ->
+                            val prevActive = snapshotState.value.activeProfileId
+                            val res = AngelicBridge.deleteProfile(id)
+                            applyDispatch(res) { next ->
+                                if (next.activeProfileId != prevActive) {
+                                    AngelicSync.syncProfileModulesAndHudToLauncher(applicationContext, next)
+                                }
+                            }
+                        },
+                        onActivateProfile = { id ->
+                            val res = AngelicBridge.activateProfile(id)
+                            applyDispatch(res) { next ->
+                                AngelicSync.syncProfileModulesAndHudToLauncher(applicationContext, next)
+                            }
+                        },
                         onSetDefaultProfile = { id -> applyDispatch(AngelicBridge.setDefaultProfile(id)) },
                         onExportProfile = { id -> handleExport(AngelicBridge.exportProfile(id), "ANGELIC Profile JSON") },
                         onImportProfile = { json -> applyDispatch(AngelicBridge.importProfile(json)) },
                         onExportConfig = { handleExport(AngelicBridge.exportConfig(), "ANGELIC Config JSON") },
-                        onRestoreBackup = { applyDispatch(AngelicBridge.restoreBackup()) },
-                        onResetAll = { applyDispatch(AngelicBridge.resetAll()) },
+                        onRestoreBackup = {
+                            val prev = snapshotState.value.config
+                            val res = AngelicBridge.restoreBackup()
+                            applyDispatch(res) { next ->
+                                AngelicSync.syncConfigDeltaToLauncher(applicationContext, prev, next.config, forceOverwrite = true)
+                            }
+                        },
+                        onResetAll = {
+                            val res = AngelicBridge.resetAll()
+                            applyDispatch(res) { next ->
+                                AngelicSync.resetLauncherFromSnapshot(applicationContext, next)
+                            }
+                        },
                         onExportDiagnosticLog = {
                             val saved = AngelicCrashLogger.exportDiagnosticLogNow(applicationContext)
                             showToast(if (saved != null) "Log saved: $saved" else "Failed to write diagnostic log")
@@ -170,16 +239,21 @@ class AngelicMainActivity : ComponentActivity() {
         super.onResume()
         try {
             deviceState.value = AngelicSync.readDeviceAndGameStatus(this)
-            AngelicBridge.getSnapshot()?.let { snapshotState.value = it }
+            val refreshed = AngelicSync.importLauncherStateToEngine(applicationContext, snapshotState.value)
+            if (refreshed != null) {
+                snapshotState.value = refreshed
+            }
         } catch (t: Throwable) {
             AngelicCrashLogger.recordNonFatal(applicationContext, "AngelicMainActivity.onResume", t)
         }
     }
 
-    private fun applyDispatch(result: DispatchResult) {
+    private fun applyDispatch(result: DispatchResult, onSuccessSync: ((EngineSnapshot) -> Unit)? = null) {
         result.snapshot?.let { snap ->
             snapshotState.value = snap
-            AngelicSync.syncSnapshotToLauncher(applicationContext, snap)
+            if (result.ok) {
+                onSuccessSync?.invoke(snap)
+            }
         }
         val notice = result.error ?: result.message
         if (!notice.isNullOrBlank()) {
@@ -229,7 +303,11 @@ class AngelicMainActivity : ComponentActivity() {
             startActivity(Intent(this, InstancesActivity::class.java))
             return
         }
-        AngelicSync.syncSnapshotToLauncher(applicationContext, snapshotState.value)
+        try {
+            snapshotState.value = AngelicSync.syncOnStartupOrLaunch(applicationContext, snapshotState.value)
+        } catch (t: Throwable) {
+            AngelicCrashLogger.recordNonFatal(applicationContext, "AngelicSync.syncOnLaunch", t)
+        }
         minecraftLauncher.launch(intent, version, object : MinecraftLauncher.LaunchCallback {
             override fun onLaunchStarted() {
                 showToast("Launching Minecraft ${version.versionCode ?: ""}...")

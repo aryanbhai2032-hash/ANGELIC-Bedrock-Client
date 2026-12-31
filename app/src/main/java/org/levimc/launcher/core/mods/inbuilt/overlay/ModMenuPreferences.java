@@ -15,9 +15,9 @@ final class ModMenuPreferences {
     }
 
     boolean flag(String key, boolean fallback) { return prefs.getBoolean(key, fallback); }
-    void put(String key, int value) { prefs.edit().putInt(key, value).apply(); }
-    void put(String key, boolean value) { prefs.edit().putBoolean(key, value).apply(); }
-    void put(String key, String value) { prefs.edit().putString(key, value).apply(); }
+    void put(String key, int value) { prefs.edit().putInt(key, value).commit(); }
+    void put(String key, boolean value) { prefs.edit().putBoolean(key, value).commit(); }
+    void put(String key, String value) { prefs.edit().putString(key, value).commit(); }
 
     int mode() { return number("theme", 1, 0, 2); }
     int accentSource() { return number("accent_source", 0, 0, 1); }
@@ -36,7 +36,7 @@ final class ModMenuPreferences {
 
     void setPalette(int index) {
         int selected = ModMenuGeometry.clamp(index, 0, ModMenuTheme.PRESET_IDS.length - 1);
-        prefs.edit().putString("palette_id", ModMenuTheme.PRESET_IDS[selected]).remove("palette").apply();
+        prefs.edit().putString("palette_id", ModMenuTheme.PRESET_IDS[selected]).remove("palette").commit();
     }
 
     void setPaletteById(String id) {
@@ -72,13 +72,13 @@ final class ModMenuPreferences {
 
     void saveGeometry(int width, int height, int x, int y, boolean compact) {
         prefs.edit().putInt(compact ? "list_width" : "width", width).putInt("height", height)
-                .putInt("position_x", x).putInt("position_y", y).apply();
+                .putInt("position_x", x).putInt("position_y", y).commit();
     }
 
     void resetPosition() {
         prefs.edit().remove("width").remove("list_width").remove("height")
-                .remove("position_x").remove("position_y").apply();
+                .remove("position_x").remove("position_y").commit();
     }
 
-    void reset() { prefs.edit().clear().apply(); }
+    void reset() { prefs.edit().clear().commit(); }
 }
