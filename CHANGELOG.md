@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.7] - 2026-12-31
+
+### Fixed
+- **Module HUD Editor Restored:** Re-enabled `setHudEditorMode(true)` on all `BaseOverlayButton` overlays (`Auto Sprint`, `Virtual Cursor`, `Hotbar Slot 1–9`, `Hide HUD`, `Zoom`, `Snaplook`, `Camera Perspective`, `Quick Drop`), `FpsDisplayOverlay`, `CpsDisplayOverlay`, and `HudOverlay` so every in-game module button can be selected, dragged, resized (`20–100 dp`), reset, canceled (with snapshot revert), and saved.
+- **HUD Editor Open Crash Fixed (`NullPointerException`):** Kept `ModMenuOverlay` open while it hosts the compact draggable `hud_editor_tools` bar via `FloatingOverlayPolicy.shouldCloseFloatingMenu(showAccessIcon, manualHidden, editingModuleHud)`, and captured `rootToFade` in `ModMenuOverlay.hide()` so synchronous `performHide.run()` never calls `overlayView.animate()` on `null`.
+- **Paused-Screen Module Editing:** Added `FloatingOverlayPolicy.shouldShowLegacyModuleOverlay(...)` so module overlays stay visible and draggable during Module HUD Editor mode even while Minecraft is paused, hiding only when the separate ANGELIC **Widgets** editor owns touch input.
+- **Non-Overlapping Default Positions:** Updated `InbuiltOverlayManager.showModOverlay()` and `resetAllPositionsToCenter()` to spread active modules cleanly into staggered slots via `computeDefaultOverlayPosition(...)` instead of stacking every overlay at the exact same center pixel.
+- **Background Preservation & Selection Outlines:** Preserved original pill/button drawables on `BaseOverlayButton`, `FpsDisplayOverlay`, and `CpsDisplayOverlay` across editor entry/exit, and added crisp violet/white selected outlines.
+
+### Changed
+- Added a **`Widgets`** switcher inside `hud_editor_tools` to jump directly into the ANGELIC widget editor (`Clock`, `Compass`, `Session`, `RAM`, `Crosshair`, and optional branding overlays).
+- Replaced the hardcoded `Bedrock • v2.0.0` label in `overlay_mod_menu.xml` with dynamic `BuildConfig.VERSION_NAME` and compacted sidebar nav item heights so `Hide Menu` fits on shorter landscape screens.
+- Verified with **`354/354`** passing Android unit tests (`FloatingOverlayPolicyTest`: `6/6`) and **`15/15`** passing Rust workspace tests.
+
 ## [2.1.3] - 2026-12-31
 
 ### Fixed

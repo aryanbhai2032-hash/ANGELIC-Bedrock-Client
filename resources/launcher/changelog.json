@@ -1,8 +1,25 @@
 {
   "schemaVersion": 1,
-  "headline": "ANGELIC v2.1.3",
-  "summary": "Completely removed the automatic top-center EDIT HUD pill, set all in-game ANGELIC branding overlays OFF by default with independent In-Game Appearance toggles, preserved all Floating Window settings, and updated the GitHub README logo.",
+  "headline": "ANGELIC V2.7",
+  "summary": "Restored dragging and resizing for all in-game module HUDs (Auto Sprint, FPS, CPS, Cursor, Hotbar 1-9, Hide HUD, Zoom, Snaplook), fixed the HUD Editor open crash (ModMenuOverlay.hide NPE), staggered default positions, and added a Widgets switcher.",
   "sections": [
+    {
+      "title": "V2.7 - Module HUD Editor Fix & Crash Fix",
+      "items": [
+        {
+          "text": "Restored real drag, select, resize (20-100 dp), Reset, Cancel snapshot revert, and Save for all module overlays (Auto Sprint, FPS, CPS, Cursor, Hotbar 1-9, Hide HUD, Zoom, Snaplook, Quick Drop, Camera Perspective)."
+        },
+        {
+          "text": "Fixed the crash when tapping HUD Editor by keeping ModMenuOverlay open while hosting hud_editor_tools and fixing the NullPointerException in ModMenuOverlay.hide()."
+        },
+        {
+          "text": "Staggered default and reset positions so modules no longer pile onto the center pixel, and kept overlays visible while editing even when Minecraft is paused."
+        },
+        {
+          "text": "Added a Widgets switcher in the HUD Editor toolbar, dynamic sidebar version label, preserved FPS/CPS dark pill backgrounds, and compact sidebar spacing."
+        }
+      ]
+    },
     {
       "title": "v2.1.3 - Edit HUD Removal, Branding Defaults & GitHub Logo",
       "items": [
