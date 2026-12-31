@@ -34,11 +34,13 @@ public class ModMenuButton {
     private boolean isDragging = false;
     private long touchDownTime = 0;
     private static final long TAP_TIMEOUT = 220;
-    private static final float DRAG_THRESHOLD = 10f;
+    private final int dragSlop;
 
     public ModMenuButton(Activity activity) {
         this.activity = activity;
         this.windowManager = (WindowManager) activity.getSystemService(Context.WINDOW_SERVICE);
+        int densitySlop = Math.round(8f * activity.getResources().getDisplayMetrics().density);
+        this.dragSlop = Math.max(densitySlop, android.view.ViewConfiguration.get(activity).getScaledTouchSlop());
     }
 
     public void show(int fallbackX, int fallbackY) {
@@ -69,32 +71,22 @@ public class ModMenuButton {
 
     private int[] resolveInitialPosition(int fallbackX, int fallbackY, int buttonSizePx) {
         InbuiltModManager manager = InbuiltModManager.getInstance(activity);
-        int screenW = currentScreenWidth();
-        int screenH = currentScreenHeight();
-        int maxX = Math.max(0, screenW - buttonSizePx);
-        int maxY = Math.max(0, screenH - buttonSizePx);
+        int screenW = OverlayBounds.resolveParentWidth(activity);
+        int screenH = OverlayBounds.resolveParentHeight(activity);
         float xNorm = manager.getFloatingButtonXNorm();
         float yNorm = manager.getFloatingButtonYNorm();
         int px = xNorm >= 0f ? Math.round(xNorm * screenW) : fallbackX;
         int py = yNorm >= 0f ? Math.round(yNorm * screenH) : fallbackY;
-        return new int[]{
-            Math.max(0, Math.min(maxX, px)),
-            Math.max(0, Math.min(maxY, py))
-        };
+        OverlayBounds.Position clamped = OverlayBounds.clampPosition(activity, px, py, buttonSizePx, buttonSizePx);
+        return new int[]{clamped.x, clamped.y};
     }
 
     private int currentScreenWidth() {
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R && windowManager != null) {
-            return Math.max(1, windowManager.getCurrentWindowMetrics().getBounds().width());
-        }
-        return Math.max(1, activity.getResources().getDisplayMetrics().widthPixels);
+        return OverlayBounds.resolveParentWidth(activity);
     }
 
     private int currentScreenHeight() {
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R && windowManager != null) {
-            return Math.max(1, windowManager.getCurrentWindowMetrics().getBounds().height());
-        }
-        return Math.max(1, activity.getResources().getDisplayMetrics().heightPixels);
+        return OverlayBounds.resolveParentHeight(activity);
     }
 
     private void showInternal(int fallbackX, int fallbackY) {
@@ -114,9 +106,14 @@ public class ModMenuButton {
                 WindowManager.LayoutParams.TYPE_APPLICATION_PANEL,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                     | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                    | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
                     | WindowManager.LayoutParams.FLAG_SPLIT_TOUCH,
                 PixelFormat.TRANSLUCENT
             );
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                wmParams.layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            }
             wmParams.gravity = Gravity.TOP | Gravity.START;
             wmParams.x = pos[0];
             wmParams.y = pos[1];
@@ -153,6 +150,7 @@ public class ModMenuButton {
         btn.setOnTouchListener(this::handleTouchFallback);
         buttonView.setVisibility(View.GONE);
         rootView.addView(buttonView, params);
+        buttonView.bringToFront();
         isShowing = true;
         wmParams = null;
         applyStyle();
@@ -170,19 +168,20 @@ public class ModMenuButton {
         if (buttonView == null) return;
         InbuiltModManager manager = InbuiltModManager.getInstance(activity);
         boolean master = manager.isFloatingMasterEnabled();
-        boolean manualHidden = manager.isFloatingManualHidden();
         boolean autoPause = manager.isFloatingAutoPauseVisibility() || manager.isPauseMenuOnly();
         boolean paused = PreloaderInput.isPauseMenuOpen()
                 || (PreloaderInput.isShowingMenu() && !PreloaderInput.isHudScreenOpen());
-        boolean visible = master
-                && !manualHidden
-                && !ExternalModBridge.isFloatingModMenuButtonHidden()
-                && (!autoPause || paused);
-        buttonView.setVisibility(visible ? View.VISIBLE : View.GONE);
         InbuiltOverlayManager overlayManager = InbuiltOverlayManager.getInstance();
-        if (overlayManager != null) {
-            overlayManager.refreshRuntimeVisibility();
-        }
+        boolean editingHud = overlayManager != null && overlayManager.isHudEditorMode();
+        boolean visible = FloatingOverlayPolicy.shouldShowAccessIcon(
+                master,
+                false,
+                ExternalModBridge.isFloatingModMenuButtonHidden(),
+                editingHud,
+                autoPause,
+                paused
+        );
+        buttonView.setVisibility(visible ? View.VISIBLE : View.GONE);
     }
 
     private void saveNormalizedPosition(int xPx, int yPx) {
@@ -210,7 +209,7 @@ public class ModMenuButton {
             case MotionEvent.ACTION_MOVE:
                 float dx = event.getRawX() - initialTouchX;
                 float dy = event.getRawY() - initialTouchY;
-                if (Math.abs(dx) > DRAG_THRESHOLD || Math.abs(dy) > DRAG_THRESHOLD) {
+                if (Math.abs(dx) > dragSlop || Math.abs(dy) > dragSlop) {
                     isDragging = true;
                 }
                 if (isDragging && windowManager != null) {
@@ -252,7 +251,7 @@ public class ModMenuButton {
             case MotionEvent.ACTION_MOVE:
                 float dx = event.getRawX() - initialTouchX;
                 float dy = event.getRawY() - initialTouchY;
-                if (Math.abs(dx) > DRAG_THRESHOLD || Math.abs(dy) > DRAG_THRESHOLD) {
+                if (Math.abs(dx) > dragSlop || Math.abs(dy) > dragSlop) {
                     isDragging = true;
                 }
                 if (isDragging) {
@@ -340,6 +339,7 @@ public class ModMenuButton {
                 lp.leftMargin = pos[0];
                 lp.topMargin = pos[1];
                 buttonView.setLayoutParams(lp);
+                buttonView.bringToFront();
             }
         };
         if (Looper.myLooper() == Looper.getMainLooper()) action.run();
@@ -349,6 +349,9 @@ public class ModMenuButton {
     public void setVisibility(int visibility) {
         if (buttonView != null && buttonView.getVisibility() != visibility) {
             buttonView.setVisibility(visibility);
+            if (visibility == View.VISIBLE && wmParams == null) {
+                buttonView.bringToFront();
+            }
         }
     }
 
@@ -363,34 +366,34 @@ public class ModMenuButton {
     private void applyStyle() {
         if (buttonView == null) return;
         InbuiltModManager manager = InbuiltModManager.getInstance(activity);
-        ModMenuPreferences prefs = new ModMenuPreferences(activity);
         ModMenuTheme theme = new ModMenuTheme(activity);
         int sizeDp = manager.getFloatingButtonSizeDp();
         int size = theme.dp(sizeDp);
         ImageButton button = buttonView.findViewById(R.id.mod_menu_fab);
         button.setBackgroundTintList(null);
-        button.setImageResource(R.drawable.angelic_emblem);
+        button.setImageResource(R.drawable.angelic_client_floating_icon);
+        button.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
         button.setImageTintList(null);
         button.clearColorFilter();
 
-        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-        float cornerDp = prefs.buttonShape() == 1 ? sizeDp / 2f : 14f;
-        bg.setCornerRadius(theme.dp(cornerDp));
-        if (prefs.buttonShape() == 2) {
-            bg.setColor(0x330C0818);
-            bg.setStroke(theme.dp(1f), 0x559B5CFF);
-        } else {
-            bg.setColor(0xE00C0818);
-            bg.setStroke(theme.dp(1.6f), 0xD89B5CFF);
-        }
+        // Circular transparent backing with subtle silver-gold outer glow matching the ANGELIC CLIENT emblem
+        android.graphics.drawable.GradientDrawable ring = new android.graphics.drawable.GradientDrawable();
+        ring.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        ring.setColor(android.graphics.Color.TRANSPARENT);
+        ring.setStroke(theme.dp(1f), 0x55EAE3D2);
+
+        android.graphics.drawable.GradientDrawable mask = new android.graphics.drawable.GradientDrawable();
+        mask.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        mask.setColor(android.graphics.Color.WHITE);
+
         android.graphics.drawable.RippleDrawable ripple = new android.graphics.drawable.RippleDrawable(
-                android.content.res.ColorStateList.valueOf(0x44C4B5FD),
-                bg,
-                theme.shape(android.graphics.Color.WHITE, cornerDp, false));
+                android.content.res.ColorStateList.valueOf(0x33F5EEDB),
+                ring,
+                mask);
         button.setBackground(ripple);
-        button.setPadding(size / 6, size / 6, size / 6, size / 6);
+        button.setPadding(0, 0, 0, 0);
         button.setContentDescription(activity.getString(R.string.mod_menu_modules));
-        button.setElevation(theme.dp(6));
+        button.setElevation(theme.dp(3));
         button.setTranslationZ(0f);
         button.setStateListAnimator(null);
         buttonView.setBackground(null);

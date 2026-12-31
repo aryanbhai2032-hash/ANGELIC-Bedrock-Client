@@ -153,6 +153,10 @@ public class InbuiltOverlayManager {
                 modMenuOpenedFromButton = false;
                 overlay.hide();
             } else {
+                if (manager.isFloatingManualHidden()) {
+                    manager.setFloatingManualHidden(false);
+                    com.angelic.core.AngelicSync.persistFloatingFromManager(activity);
+                }
                 releaseKeybinds();
                 modMenuOpenedFromButton = true;
                 overlay.show();
@@ -996,6 +1000,11 @@ public class InbuiltOverlayManager {
         Runnable action = () -> {
             if (disposed || activity.isFinishing() || activity.isDestroyed()) return;
             if (active) {
+                boolean inWorld = org.levimc.launcher.preloader.PreloaderInput.isHudScreenOpen()
+                        || org.levimc.launcher.preloader.PreloaderInput.isPauseMenuOpen();
+                if (!inWorld) {
+                    return;
+                }
                 releaseKeybinds();
                 if (modMenuOverlay != null && modMenuOverlay.isShowing()) {
                     modMenuOpenedFromButton = false;
@@ -1299,33 +1308,43 @@ public class InbuiltOverlayManager {
             LogcatOverlayManager logcatManager = LogcatOverlayManager.getInstance();
             if (logcatManager != null) logcatManager.setGameHudHidden(hideLauncherOverlays);
 
+            boolean inWorldOrPause = FloatingOverlayPolicy.canOpenHudEditor(isHudScreenOpen, isPauseOpen);
+            if (hudEditorMode && !inWorldOrPause) {
+                setHudEditorMode(false);
+                return;
+            }
+
             if (angelicOverlays != null) {
                 angelicOverlays.updateFloatingVisibility(
                         masterEnabled,
                         manualHidden,
                         isPauseOnly,
                         isPaused,
+                        showGameOverlays,
                         showEditPill,
                         hideLauncherOverlays
                 );
             }
 
             if (modMenuButton != null) {
-                boolean showBtn = masterEnabled
-                        && !manualHidden
-                        && !hideLauncherOverlays
-                        && !isFloatingModMenuButtonHidden
-                        && !hudEditorMode
-                        && (!isPauseOnly || isPaused);
-                int visibility = showBtn ? android.view.View.VISIBLE : android.view.View.GONE;
-                if (showBtn && !modMenuButton.isShowing()) {
+                // Floating Access Icon stays accessible whenever master floating overlay is enabled,
+                // even when the expandable floating menu is manually hidden.
+                boolean showAccessIcon = FloatingOverlayPolicy.shouldShowAccessIcon(
+                        masterEnabled,
+                        hideLauncherOverlays,
+                        isFloatingModMenuButtonHidden,
+                        hudEditorMode,
+                        isPauseOnly,
+                        isPaused
+                );
+                int visibility = showAccessIcon ? android.view.View.VISIBLE : android.view.View.GONE;
+                if (showAccessIcon && !modMenuButton.isShowing()) {
                     modMenuButton.showImmediate(
                             manager.getOverlayPositionX(ModIds.MOD_MENU, START_X),
                             manager.getOverlayPositionY(ModIds.MOD_MENU, baseY));
                 }
                 modMenuButton.setVisibility(visibility);
-                if (!hudEditorMode && visibility == android.view.View.GONE &&
-                        modMenuOpenedFromButton && isModMenuShowing()) {
+                if (isModMenuShowing() && FloatingOverlayPolicy.shouldCloseFloatingMenu(showAccessIcon, manualHidden)) {
                     hideModMenu();
                 }
             }

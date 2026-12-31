@@ -89,7 +89,7 @@ class AngelicInGameOverlays(private val activity: Activity) : SensorEventListene
     private var screenshotMode: Boolean = false
     private var watermarkAllowed: Boolean = true
 
-    private var lastPillAllowed: Boolean = true
+    private var lastPillAllowed: Boolean = false
 
     var onRequestEnterEditor: (() -> Unit)? = null
     var onRequestExitEditor: (() -> Unit)? = null
@@ -123,10 +123,11 @@ class AngelicInGameOverlays(private val activity: Activity) : SensorEventListene
 
         running = true
         state = EditorState.IDLE
+        lastPillAllowed = false
         sessionStartMs = System.currentTimeMillis()
         reloadFromSnapshot()
         renderLiveOverlays()
-        attachOrUpdateEditPill()
+        // Edit HUD pill is NOT attached until updateFloatingVisibility confirms in-world gameplay
         syncCompassRegistration()
         updateDynamicTexts()
         handler.postDelayed(ticker, 1000L)
@@ -178,17 +179,22 @@ class AngelicInGameOverlays(private val activity: Activity) : SensorEventListene
         manualHidden: Boolean,
         autoPause: Boolean,
         isPaused: Boolean,
+        inWorldGameplay: Boolean,
         showEditPill: Boolean,
         hideLauncherOverlays: Boolean
     ) {
-        val allowed = running
-            && state == EditorState.IDLE
-            && !screenshotMode
-            && masterEnabled
-            && !manualHidden
-            && !hideLauncherOverlays
-            && showEditPill
-            && (!autoPause || isPaused)
+        // Edit HUD pill is ONLY allowed during active in-world Minecraft gameplay (never launcher, main menu, or world select)
+        val allowed = org.levimc.launcher.core.mods.inbuilt.overlay.FloatingOverlayPolicy.shouldShowEditHudPill(
+            running,
+            state == EditorState.EDITING,
+            screenshotMode,
+            inWorldGameplay,
+            masterEnabled,
+            hideLauncherOverlays,
+            showEditPill,
+            autoPause,
+            isPaused
+        )
         if (allowed == lastPillAllowed && (editPillView != null) == allowed) return
         lastPillAllowed = allowed
         runOnMain {
@@ -420,6 +426,11 @@ class AngelicInGameOverlays(private val activity: Activity) : SensorEventListene
             if (!active) {
                 if (state == EditorState.IDLE && editorOverlayView == null) return@runOnMain
                 teardownEditorToIdle(notifyManager = false)
+                return@runOnMain
+            }
+            val inWorld = org.levimc.launcher.preloader.PreloaderInput.isHudScreenOpen()
+                || org.levimc.launcher.preloader.PreloaderInput.isPauseMenuOpen()
+            if (!inWorld) {
                 return@runOnMain
             }
             if (!running) {
@@ -1146,6 +1157,7 @@ class AngelicInGameOverlays(private val activity: Activity) : SensorEventListene
         running = false
         state = EditorState.IDLE
         exitingEditor = false
+        lastPillAllowed = false
         unregisterCompass()
         undoStack.clear()
         redoStack.clear()
