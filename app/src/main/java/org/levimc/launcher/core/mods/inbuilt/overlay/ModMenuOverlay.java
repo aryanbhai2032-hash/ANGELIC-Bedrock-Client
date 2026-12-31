@@ -1389,6 +1389,7 @@ public class ModMenuOverlay {
         card.setClipToOutline(true);
         ModMenuSurface surface = overlayView.findViewById(R.id.mod_menu_surface);
         surface.setRadius(dp(theme.radius));
+        surface.setCosmicColors(theme.primary, theme.accentSecondary, theme.accentMagenta, theme.glowIntensity, theme.borderIntensity);
         applyMenuOpacity();
         overlayView.setBackgroundColor(Color.argb(Math.round(preferences.dim() * 2.55f), 5, 3, 14));
         ((TextView) overlayView.findViewById(R.id.menu_page_title)).setTextColor(theme.text);

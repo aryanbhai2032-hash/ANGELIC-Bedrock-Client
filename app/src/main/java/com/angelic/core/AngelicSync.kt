@@ -50,8 +50,7 @@ object AngelicSync {
         "pojav_controls" to ModIds.POJAV_CONTROLS,
         "camera_perspective" to ModIds.CAMERA_PERSPECTIVE,
         "quick_drop" to ModIds.QUICK_DROP,
-        "toggle_hud" to ModIds.TOGGLE_HUD,
-        "chick_pet" to ModIds.CHICK_PET
+        "toggle_hud" to ModIds.TOGGLE_HUD
     )
 
     fun syncSnapshotToLauncher(context: Context, snapshot: EngineSnapshot) {
@@ -89,6 +88,22 @@ object AngelicSync {
         imm.setModMenuOpacity(fw.menuOpacity)
         imm.setModMenuButtonOpacity(fw.buttonOpacity)
         imm.setModMenuCompact(fw.compactMenu)
+
+        // 2b. Sync theme & glow appearance to in-game floating menu prefs
+        val menuPrefs = app.getSharedPreferences("mod_menu_wind_appearance", Context.MODE_PRIVATE)
+        val paletteId = when (cfg.theme.mode) {
+            "midnight_purple", "electric_blue", "magenta_eclipse", "original_angelic" -> cfg.theme.mode
+            else -> "cosmic_bloom"
+        }
+        menuPrefs.edit()
+            .putString("palette_id", paletteId)
+            .putInt("theme", if (cfg.theme.mode == "light_glass") 2 else 1)
+            .putInt("glow_intensity", ((if (cfg.theme.bloomEnabled) cfg.theme.bloomIntensity else 0f) * 100f).toInt().coerceIn(0, 100))
+            .putInt("border_intensity", (cfg.theme.borderIntensity * 100f).toInt().coerceIn(0, 100))
+            .putInt("animation_speed", if (cfg.performance.uiAnimationsEnabled && !cfg.theme.reducedMotion) (cfg.theme.animationIntensity * 100f).toInt().coerceIn(0, 100) else 0)
+            .putInt("button_size", fw.buttonSizeDp.coerceIn(40, 72))
+            .putBoolean("orb_glow", cfg.theme.bloomEnabled && cfg.theme.orbGlow)
+            .apply()
 
         for (mod in snapshot.modules) {
             val nativeId = DIRECT_INBUILT_MAP[mod.definition.id] ?: continue

@@ -646,8 +646,6 @@
     <string name="mod_config_hide_launcher_hud">Masquer aussi le HUD et les boutons superposés du lanceur</string>
     <string name="inbuilt_mod_autosprint">Sprint automatique</string>
     <string name="inbuilt_mod_autosprint_desc">Activer/désactiver le sprint automatique</string>
-    <string name="inbuilt_mod_chick_pet">Poussin de compagnie</string>
-    <string name="inbuilt_mod_chick_pet_desc">Un joli poussin pixélisé qui marche, dort et court !</string>
     <string name="inbuilt_mod_zoom">Zoom</string>
     <string name="inbuilt_mod_zoom_desc">Maintenez pour zoomer, type OptiFine</string>
     <string name="zoom_level_label">Niveau de Zoom :</string>

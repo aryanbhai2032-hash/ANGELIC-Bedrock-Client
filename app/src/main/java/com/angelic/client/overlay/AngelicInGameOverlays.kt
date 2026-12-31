@@ -5,6 +5,10 @@ import android.app.Activity
 import android.content.Context
 import android.graphics.*
 import android.graphics.drawable.GradientDrawable
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -22,28 +26,33 @@ import android.widget.TextView
 import com.angelic.core.AngelicBridge
 import com.angelic.core.HudElementLayout
 import org.levimc.launcher.R
+import org.levimc.launcher.core.auth.MsftAccountStore
 import org.levimc.launcher.core.mods.inbuilt.manager.InbuiltModManager
 import org.levimc.launcher.core.mods.inbuilt.model.ModIds
+import java.text.SimpleDateFormat
 import java.util.ArrayDeque
+import java.util.Date
 import java.util.Locale
 
 /**
  * Unified obsidian-violet dark-glass overlay engine & Flarial-style in-world HUD editor
  * rendered over MinecraftActivity via TYPE_APPLICATION_PANEL.
  *
- * Key v2.1.0 fixes:
+ * Combines v2.0.0 modules (Clock HUD, Direction HUD compass, Player Info HUD, Screenshot Mode)
+ * with v2.1.0 fixes:
  * - Explicit EditorState machine (IDLE <-> EDITING) with guaranteed synchronous view teardown.
  * - Single source of truth coordinated with InbuiltOverlayManager (no dual conflicting editors).
  * - Snapshots pre-edit layout for true Cancel revert, Undo/Redo stacks, per-element Reset, Reset All, Save, and Done.
  * - Scrollable element selector chips & toolbar controls so nothing clips on compact LAVA phones.
- * - All 6 core elements editable (watermark, FPS, CPS, session timer, device RAM, custom crosshair — crosshair draggable + recenter).
+ * - All 9 core elements editable (watermark, FPS, CPS, session timer, RAM telemetry, clock, direction, player info, draggable crosshair + Center).
  * - Respects Master Floating Window, Manual Hide, Auto-Pause Visibility, and Show Edit Pill preferences.
  */
-class AngelicInGameOverlays(private val activity: Activity) {
+class AngelicInGameOverlays(private val activity: Activity) : SensorEventListener {
 
     private enum class EditorState { IDLE, EDITING }
 
     private val wm = activity.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+    private val sensorManager = activity.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
     private val handler = Handler(Looper.getMainLooper())
     private val liveViews = mutableListOf<View>()
     private var editPillView: View? = null
@@ -52,8 +61,14 @@ class AngelicInGameOverlays(private val activity: Activity) {
     private var running = false
     private var state: EditorState = EditorState.IDLE
     private var exitingEditor = false
+    private var compassRegistered = false
+    private var lastHeadingDeg: Float? = null
+
     private var sessionView: TextView? = null
     private var telemetryView: TextView? = null
+    private var clockView: TextView? = null
+    private var directionView: TextView? = null
+    private var playerInfoView: TextView? = null
 
     private var currentLayouts = mutableListOf<HudElementLayout>()
     private var layoutBeforeEdit: List<HudElementLayout> = emptyList()
@@ -66,12 +81,16 @@ class AngelicInGameOverlays(private val activity: Activity) {
     private var crosshairEnabled: Boolean = false
     private var sessionEnabled: Boolean = false
     private var telemetryEnabled: Boolean = false
+    private var clockEnabled: Boolean = false
+    private var clockUse24h: Boolean = true
+    private var clockShowSeconds: Boolean = false
+    private var directionEnabled: Boolean = false
+    private var playerInfoEnabled: Boolean = false
+    private var screenshotMode: Boolean = false
     private var watermarkAllowed: Boolean = true
 
-    // Cached floating-window pill visibility state
     private var lastPillAllowed: Boolean = true
 
-    // Callbacks wired by InbuiltOverlayManager
     var onRequestEnterEditor: (() -> Unit)? = null
     var onRequestExitEditor: (() -> Unit)? = null
     var onHudSaved: ((List<HudElementLayout>) -> Unit)? = null
@@ -82,6 +101,9 @@ class AngelicInGameOverlays(private val activity: Activity) {
         "cps_display",
         "session_stats",
         "device_telemetry",
+        "clock_hud",
+        "direction_hud",
+        "player_info",
         "custom_crosshair"
     )
 
@@ -105,12 +127,51 @@ class AngelicInGameOverlays(private val activity: Activity) {
         reloadFromSnapshot()
         renderLiveOverlays()
         attachOrUpdateEditPill()
+        syncCompassRegistration()
+        updateDynamicTexts()
+        handler.postDelayed(ticker, 1000L)
+    }
 
-        if (sessionView != null || telemetryView != null) {
-            updateDynamicTexts()
-            handler.postDelayed(ticker, 1000L)
+    private fun syncCompassRegistration() {
+        val want = running && directionEnabled && !screenshotMode && state == EditorState.IDLE
+        if (want && !compassRegistered) {
+            val sensor = sensorManager?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+                ?: sensorManager?.getDefaultSensor(Sensor.TYPE_ORIENTATION)
+            if (sensor != null) {
+                sensorManager?.registerListener(this, sensor, SensorManager.SENSOR_DELAY_UI)
+                compassRegistered = true
+            }
+        } else if (!want && compassRegistered) {
+            unregisterCompass()
         }
     }
+
+    private fun unregisterCompass() {
+        if (compassRegistered) {
+            try { sensorManager?.unregisterListener(this) } catch (_: Throwable) {}
+            compassRegistered = false
+        }
+    }
+
+    override fun onSensorChanged(event: SensorEvent?) {
+        if (event == null) return
+        try {
+            val deg = when (event.sensor.type) {
+                Sensor.TYPE_ROTATION_VECTOR -> {
+                    val rot = FloatArray(9)
+                    val orient = FloatArray(3)
+                    SensorManager.getRotationMatrixFromVector(rot, event.values)
+                    SensorManager.getOrientation(rot, orient)
+                    ((Math.toDegrees(orient[0].toDouble()).toFloat()) + 360f) % 360f
+                }
+                else -> (event.values[0] + 360f) % 360f
+            }
+            lastHeadingDeg = deg
+        } catch (_: Throwable) {
+        }
+    }
+
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
 
     fun updateFloatingVisibility(
         masterEnabled: Boolean,
@@ -122,6 +183,7 @@ class AngelicInGameOverlays(private val activity: Activity) {
     ) {
         val allowed = running
             && state == EditorState.IDLE
+            && !screenshotMode
             && masterEnabled
             && !manualHidden
             && !hideLauncherOverlays
@@ -160,14 +222,12 @@ class AngelicInGameOverlays(private val activity: Activity) {
                 val px = imm.getOverlayPositionX(ModIds.FPS_DISPLAY, (sw * 0.03f).toInt())
                 val py = imm.getOverlayPositionY(ModIds.FPS_DISPLAY, (sh * 0.14f).toInt())
                 HudElementLayout(
-                    id = "fps_display",
-                    label = "FPS Counter",
+                    id = "fps_display", label = "FPS",
                     x = (px / sw.toFloat()).coerceIn(0f, 0.90f),
                     y = (py / sh.toFloat()).coerceIn(0f, 0.88f),
                     scale = 1.0f,
                     opacity = (imm.getOverlayOpacity(ModIds.FPS_DISPLAY) / 100f).coerceIn(0.25f, 1f),
-                    colorHex = "#E2D4FF",
-                    bgColorHex = "#CC0C0818",
+                    colorHex = "#E2D4FF", bgColorHex = "#CC0C0818",
                     enabled = imm.resolveInbuiltModEnabled(ModIds.FPS_DISPLAY, false)
                 )
             }
@@ -175,53 +235,46 @@ class AngelicInGameOverlays(private val activity: Activity) {
                 val px = imm.getOverlayPositionX(ModIds.CPS_DISPLAY, (sw * 0.03f).toInt())
                 val py = imm.getOverlayPositionY(ModIds.CPS_DISPLAY, (sh * 0.24f).toInt())
                 HudElementLayout(
-                    id = "cps_display",
-                    label = "CPS Counter",
+                    id = "cps_display", label = "CPS",
                     x = (px / sw.toFloat()).coerceIn(0f, 0.90f),
                     y = (py / sh.toFloat()).coerceIn(0f, 0.88f),
                     scale = 1.0f,
                     opacity = (imm.getOverlayOpacity(ModIds.CPS_DISPLAY) / 100f).coerceIn(0.25f, 1f),
-                    colorHex = "#E2D4FF",
-                    bgColorHex = "#CC0C0818",
+                    colorHex = "#E2D4FF", bgColorHex = "#CC0C0818",
                     enabled = imm.resolveInbuiltModEnabled(ModIds.CPS_DISPLAY, false)
                 )
             }
+            "clock_hud" -> HudElementLayout(
+                id = "clock_hud", label = "Clock",
+                x = 0.80f, y = 0.24f, scale = 0.95f, opacity = 0.88f,
+                colorHex = "#F8F7FF", bgColorHex = "#CC0C0818", enabled = clockEnabled
+            )
+            "direction_hud" -> HudElementLayout(
+                id = "direction_hud", label = "Compass",
+                x = 0.44f, y = 0.04f, scale = 0.95f, opacity = 0.88f,
+                colorHex = "#C4B5FD", bgColorHex = "#CC0C0818", enabled = directionEnabled
+            )
+            "player_info" -> HudElementLayout(
+                id = "player_info", label = "Player Info",
+                x = 0.03f, y = 0.34f, scale = 0.92f, opacity = 0.88f,
+                colorHex = "#F8F7FF", bgColorHex = "#CC0C0818", enabled = playerInfoEnabled
+            )
             "custom_crosshair" -> HudElementLayout(
-                id = "custom_crosshair",
-                label = "Crosshair",
-                x = 0.5f,
-                y = 0.5f,
-                scale = 1.0f,
-                opacity = 0.9f,
-                colorHex = "#E2D4FF",
-                enabled = crosshairEnabled
+                id = "custom_crosshair", label = "Crosshair",
+                x = 0.5f, y = 0.5f, scale = 1.0f, opacity = 0.9f,
+                colorHex = "#E2D4FF", enabled = crosshairEnabled
             )
             "session_stats" -> HudElementLayout(
-                id = "session_stats",
-                label = "Session Timer",
-                x = 0.78f,
-                y = 0.04f,
-                colorHex = "#F8F7FF",
-                bgColorHex = "#CC0C0818",
-                enabled = sessionEnabled
+                id = "session_stats", label = "Session",
+                x = 0.78f, y = 0.04f, colorHex = "#F8F7FF", bgColorHex = "#CC0C0818", enabled = sessionEnabled
             )
             "device_telemetry" -> HudElementLayout(
-                id = "device_telemetry",
-                label = "RAM Telemetry",
-                x = 0.78f,
-                y = 0.14f,
-                colorHex = "#C4B5FD",
-                bgColorHex = "#CC0C0818",
-                enabled = telemetryEnabled
+                id = "device_telemetry", label = "RAM",
+                x = 0.78f, y = 0.14f, colorHex = "#C4B5FD", bgColorHex = "#CC0C0818", enabled = telemetryEnabled
             )
             else -> HudElementLayout(
-                id = "angelic_watermark",
-                label = "Watermark",
-                x = 0.03f,
-                y = 0.04f,
-                colorHex = "#E2D4FF",
-                bgColorHex = "#CC0C0818",
-                enabled = watermarkAllowed
+                id = "angelic_watermark", label = "Watermark",
+                x = 0.03f, y = 0.04f, colorHex = "#E2D4FF", bgColorHex = "#CC0C0818", enabled = watermarkAllowed
             )
         }
     }
@@ -235,6 +288,14 @@ class AngelicInGameOverlays(private val activity: Activity) {
         crosshairEnabled = modEnabled["custom_crosshair"] == true
         sessionEnabled = modEnabled["session_stats"] == true
         telemetryEnabled = modEnabled["device_telemetry"] == true
+        clockEnabled = modEnabled["clock_hud"] == true
+        directionEnabled = modEnabled["direction_hud"] == true
+        playerInfoEnabled = modEnabled["player_info"] == true
+        screenshotMode = modEnabled["screenshot_mode"] == true
+
+        val cs = modSettings["clock_hud"].orEmpty()
+        clockUse24h = (cs["use_24h"]?.value as? Boolean) ?: true
+        clockShowSeconds = (cs["show_seconds"]?.value as? Boolean) ?: false
 
         val s = modSettings["custom_crosshair"].orEmpty()
         crosshairStyle = (s["style"]?.value as? String) ?: "cross"
@@ -266,7 +327,7 @@ class AngelicInGameOverlays(private val activity: Activity) {
 
     private fun renderLiveOverlays() {
         clearLiveViews()
-        if (state == EditorState.EDITING || activity.isFinishing || activity.isDestroyed) return
+        if (state == EditorState.EDITING || screenshotMode || activity.isFinishing || activity.isDestroyed) return
 
         val (screenW, screenH) = screenSize()
         val byId = currentLayouts.associateBy { it.id }
@@ -278,8 +339,7 @@ class AngelicInGameOverlays(private val activity: Activity) {
 
         val chEl = byId["custom_crosshair"]
         if (crosshairEnabled && (chEl?.enabled != false)) {
-            val el = chEl ?: defaultForId("custom_crosshair")
-            addCrosshair(el, screenW, screenH)
+            addCrosshair(chEl ?: defaultForId("custom_crosshair"), screenW, screenH)
         }
 
         val sessEl = byId["session_stats"]
@@ -292,13 +352,28 @@ class AngelicInGameOverlays(private val activity: Activity) {
             telemetryView = addTextPill(ramEl ?: defaultForId("device_telemetry"), "RAM —", screenW, screenH)
         }
 
+        val clkEl = byId["clock_hud"]
+        if (clockEnabled && (clkEl?.enabled != false)) {
+            clockView = addTextPill(clkEl ?: defaultForId("clock_hud"), "--:--", screenW, screenH)
+        }
+
+        val dirEl = byId["direction_hud"]
+        if (directionEnabled && (dirEl?.enabled != false)) {
+            directionView = addTextPill(dirEl ?: defaultForId("direction_hud"), "DIR —", screenW, screenH)
+        }
+
+        val piEl = byId["player_info"]
+        if (playerInfoEnabled && (piEl?.enabled != false)) {
+            playerInfoView = addTextPill(piEl ?: defaultForId("player_info"), "Offline", screenW, screenH)
+        }
+
         updateDynamicTexts()
     }
 
     private fun attachOrUpdateEditPill() {
         removeViewSafe(editPillView)
         editPillView = null
-        if (!lastPillAllowed || state == EditorState.EDITING || activity.isFinishing || activity.isDestroyed) return
+        if (!lastPillAllowed || state == EditorState.EDITING || screenshotMode || activity.isFinishing || activity.isDestroyed) return
 
         val pill = TextView(activity).apply {
             text = "✦ EDIT HUD"
@@ -352,6 +427,7 @@ class AngelicInGameOverlays(private val activity: Activity) {
             }
             if (state == EditorState.EDITING && editorOverlayView != null) return@runOnMain
             state = EditorState.EDITING
+            syncCompassRegistration()
             reloadFromSnapshot()
             layoutBeforeEdit = currentLayouts.map { it.copy() }
             undoStack.clear()
@@ -375,7 +451,8 @@ class AngelicInGameOverlays(private val activity: Activity) {
             if (running && !activity.isFinishing && !activity.isDestroyed) {
                 reloadFromSnapshot()
                 renderLiveOverlays()
-                if (lastPillAllowed) attachOrUpdateEditPill()
+                syncCompassRegistration()
+                if (lastPillAllowed && !screenshotMode) attachOrUpdateEditPill()
             }
             if (notifyManager) {
                 onRequestExitEditor?.invoke()
@@ -412,9 +489,8 @@ class AngelicInGameOverlays(private val activity: Activity) {
             }
         }
         AngelicBridge.saveHudLayout(toSave, null)
-        // Mirror module enabled toggles back into Rust engine for watermark/crosshair/session/ram
         toSave.forEach { el ->
-            if (el.id in listOf("angelic_watermark", "custom_crosshair", "session_stats", "device_telemetry")) {
+            if (el.id in listOf("angelic_watermark", "custom_crosshair", "session_stats", "device_telemetry", "clock_hud", "direction_hud", "player_info")) {
                 AngelicBridge.toggleModule(el.id, el.enabled)
             }
         }
@@ -432,7 +508,6 @@ class AngelicInGameOverlays(private val activity: Activity) {
             setBackgroundColor(0x5A05030D)
         }
 
-        // Crisp subtle violet alignment grid over live Minecraft world
         val grid = object : View(activity) {
             private val p = Paint().apply {
                 color = 0x269B5CFF
@@ -481,7 +556,6 @@ class AngelicInGameOverlays(private val activity: Activity) {
             }
         }
 
-        // Top compact status hint banner
         val statusBadge = TextView(activity).apply {
             text = "ANGELIC HUD EDITOR  •  Drag elements anywhere"
             textSize = 10.5f
@@ -513,7 +587,6 @@ class AngelicInGameOverlays(private val activity: Activity) {
             }, 1400L)
         }
 
-        // Bottom responsive dark-glass toolbar (horizontally scrollable rows so compact LAVA phones never clip!)
         val maxToolbarW = (screenW - dp(16f)).coerceAtLeast(dp(280f))
         val toolbar = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
@@ -525,10 +598,7 @@ class AngelicInGameOverlays(private val activity: Activity) {
             }
         }
 
-        // Row 1: Element selector chips (ensures even hidden/small elements are easily selectable)
-        val selectorScroll = HorizontalScrollView(activity).apply {
-            isHorizontalScrollBarEnabled = false
-        }
+        val selectorScroll = HorizontalScrollView(activity).apply { isHorizontalScrollBarEnabled = false }
         val selectorRow = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -547,7 +617,6 @@ class AngelicInGameOverlays(private val activity: Activity) {
         selectorScroll.addView(selectorRow)
         toolbar.addView(selectorScroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
-        // Row 2: Actions (ON/OFF, Undo, Redo, Reset, Reset All, Cancel, Save, Done)
         val actionsScroll = HorizontalScrollView(activity).apply {
             isHorizontalScrollBarEnabled = false
             setPadding(0, dp(6f), 0, 0)
@@ -611,7 +680,6 @@ class AngelicInGameOverlays(private val activity: Activity) {
         actionsScroll.addView(actionsRow)
         toolbar.addView(actionsScroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
-        // Row 3: Size, Opacity, Center, Color Swatches
         val controlsScroll = HorizontalScrollView(activity).apply {
             isHorizontalScrollBarEnabled = false
             setPadding(0, dp(6f), 0, 0)
@@ -620,10 +688,7 @@ class AngelicInGameOverlays(private val activity: Activity) {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val scaleLabel = TextView(activity).apply {
-            setTextColor(0xFFBDB5D6.toInt())
-            textSize = 10.5f
-        }
+        val scaleLabel = TextView(activity).apply { setTextColor(0xFFBDB5D6.toInt()); textSize = 10.5f }
         val scaleMinus = smallChip("−", 0xFF191230.toInt(), 0x559B5CFF.toInt(), 0xFFF8F7FF.toInt()) {
             pushUndoSnapshot()
             mutateSelected { it.copy(scale = (it.scale - 0.1f).coerceIn(0.6f, 2.0f)) }
@@ -634,10 +699,7 @@ class AngelicInGameOverlays(private val activity: Activity) {
             mutateSelected { it.copy(scale = (it.scale + 0.1f).coerceIn(0.6f, 2.0f)) }
             refreshAll()
         }
-        val opLabel = TextView(activity).apply {
-            setTextColor(0xFFBDB5D6.toInt())
-            textSize = 10.5f
-        }
+        val opLabel = TextView(activity).apply { setTextColor(0xFFBDB5D6.toInt()); textSize = 10.5f }
         val opMinus = smallChip("−", 0xFF191230.toInt(), 0x559B5CFF.toInt(), 0xFFF8F7FF.toInt()) {
             pushUndoSnapshot()
             mutateSelected { it.copy(opacity = (it.opacity - 0.1f).coerceIn(0.2f, 1.0f)) }
@@ -658,19 +720,13 @@ class AngelicInGameOverlays(private val activity: Activity) {
         controlsRow.addView(scaleLabel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
             marginStart = dp(5f); marginEnd = dp(5f)
         })
-        controlsRow.addView(scalePlus, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-            marginEnd = dp(10f)
-        })
+        controlsRow.addView(scalePlus, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(10f) })
         controlsRow.addView(opMinus)
         controlsRow.addView(opLabel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
             marginStart = dp(5f); marginEnd = dp(5f)
         })
-        controlsRow.addView(opPlus, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-            marginEnd = dp(10f)
-        })
-        controlsRow.addView(centerBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-            marginEnd = dp(10f)
-        })
+        controlsRow.addView(opPlus, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(10f) })
+        controlsRow.addView(centerBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(10f) })
 
         val swatches = listOf("#F8F7FF", "#E2D4FF", "#9B5CFF", "#34D399", "#7DD3FC", "#FCD34D", "#F87171")
         val swatchViews = mutableListOf<Pair<String, View>>()
@@ -688,7 +744,6 @@ class AngelicInGameOverlays(private val activity: Activity) {
         controlsScroll.addView(controlsRow)
         toolbar.addView(controlsScroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
-        // Build draggable preview views for every editable HUD element
         editableItems.forEach { el ->
             val preview = when (el.id) {
                 "angelic_watermark" -> buildWatermarkView(el)
@@ -700,6 +755,9 @@ class AngelicInGameOverlays(private val activity: Activity) {
                 )
                 "fps_display" -> buildTextPillView(el, "FPS 60")
                 "cps_display" -> buildTextPillView(el, "CPS 0 | 0")
+                "clock_hud" -> buildTextPillView(el, "12:00")
+                "direction_hud" -> buildTextPillView(el, "N 0°")
+                "player_info" -> buildTextPillView(el, "● Player")
                 "session_stats" -> buildTextPillView(el, "⏱ 00:00")
                 else -> buildTextPillView(el, "RAM 42%")
             }
@@ -780,7 +838,6 @@ class AngelicInGameOverlays(private val activity: Activity) {
             root.addView(preview, lp)
         }
 
-        // Re-add toolbar above nodes & constrained within maxToolbarW so compact screens stay crisp
         root.addView(
             toolbar,
             FrameLayout.LayoutParams(
@@ -917,9 +974,7 @@ class AngelicInGameOverlays(private val activity: Activity) {
     private fun updateDynamicTexts() {
         sessionView?.let { tv ->
             val secs = (System.currentTimeMillis() - sessionStartMs) / 1000L
-            val m = secs / 60L
-            val s = secs % 60L
-            tv.text = String.format(Locale.US, "⏱ %02d:%02d", m, s)
+            tv.text = String.format(Locale.US, "⏱ %02d:%02d", secs / 60L, secs % 60L)
         }
         telemetryView?.let { tv ->
             val perf = AngelicBridge.getPerformance()
@@ -930,6 +985,38 @@ class AngelicInGameOverlays(private val activity: Activity) {
                 usedPct != null -> String.format(Locale.US, "RAM %.0f%%", usedPct)
                 else -> "RAM N/A"
             }
+        }
+        clockView?.let { tv ->
+            val pattern = when {
+                clockUse24h && clockShowSeconds -> "HH:mm:ss"
+                clockUse24h -> "HH:mm"
+                clockShowSeconds -> "h:mm:ss a"
+                else -> "h:mm a"
+            }
+            tv.text = SimpleDateFormat(pattern, Locale.getDefault()).format(Date())
+        }
+        directionView?.let { tv ->
+            val deg = lastHeadingDeg
+            if (deg == null) {
+                tv.text = "DIR N/A"
+            } else {
+                val dirs = arrayOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
+                val cardinal = dirs[((deg + 22.5f) / 45f).toInt() % 8]
+                tv.text = String.format(Locale.US, "%s %.0f°", cardinal, deg)
+            }
+        }
+        playerInfoView?.let { tv ->
+            val secs = (System.currentTimeMillis() - sessionStartMs) / 1000L
+            val name = try {
+                val accounts = MsftAccountStore.list(activity)
+                val active = accounts.firstOrNull { it.active } ?: accounts.firstOrNull()
+                active?.xboxGamertag?.takeIf { it.isNotBlank() }
+                    ?: active?.minecraftUsername?.takeIf { it.isNotBlank() }
+                    ?: "Offline"
+            } catch (_: Throwable) {
+                "Offline"
+            }
+            tv.text = String.format(Locale.US, "● %s · %dm", name, secs / 60L)
         }
     }
 
@@ -999,8 +1086,7 @@ class AngelicInGameOverlays(private val activity: Activity) {
             alpha = el.opacity.coerceIn(0.2f, 1f)
         }
         val params = WindowManager.LayoutParams(
-            boxPx,
-            boxPx,
+            boxPx, boxPx,
             WindowManager.LayoutParams.TYPE_APPLICATION_PANEL,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
@@ -1046,20 +1132,21 @@ class AngelicInGameOverlays(private val activity: Activity) {
         liveViews.clear()
         sessionView = null
         telemetryView = null
+        clockView = null
+        directionView = null
+        playerInfoView = null
     }
 
     private fun removeViewSafe(v: View?) {
         if (v == null) return
-        try {
-            wm.removeViewImmediate(v)
-        } catch (_: Throwable) {
-        }
+        try { wm.removeViewImmediate(v) } catch (_: Throwable) {}
     }
 
     fun hide() {
         running = false
         state = EditorState.IDLE
         exitingEditor = false
+        unregisterCompass()
         undoStack.clear()
         redoStack.clear()
         handler.removeCallbacksAndMessages(null)

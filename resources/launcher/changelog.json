@@ -23,6 +23,20 @@
         },
         {
           "text": "Fixed compact landscape clipping across Home, Modules, Profiles, HUD Editor, and 7-category Settings for LAVA phones and small displays."
+        },
+        {
+          "text": "Preserved all v2.0.0 modules (Clock HUD, Direction compass, Player Info HUD, Screenshot Mode) and neon-violet floating menu glow."
+        }
+      ]
+    },
+    {
+      "title": "v2.0.0 - Cosmic Bloom Reborn",
+      "items": [
+        {
+          "text": "Added Clock HUD, Direction HUD (hardware compass), Player Info HUD, and Screenshot Mode modules; removed ChickPet companion overlay."
+        },
+        {
+          "text": "Added Cosmic Bloom ambient violet glow surface, glow toggles, and glow/border/orb settings inside the floating menu."
         }
       ]
     },

@@ -658,8 +658,6 @@
     <string name="mod_config_hide_launcher_hud">إخفاء HUD الخاص بالمشغل وأزرار التراكب أيضًا</string>
     <string name="inbuilt_mod_autosprint">ركض تلقائي</string>
     <string name="inbuilt_mod_autosprint_desc">تبديل الركض بين التفعيل والتعطيل</string>
-    <string name="inbuilt_mod_chick_pet">كتكوت أليف</string>
-    <string name="inbuilt_mod_chick_pet_desc">كتكوت بكسلي لطيف يتجول وينام ويركض عند لمسه!</string>
     <string name="inbuilt_mod_zoom">تقريب</string>
     <string name="inbuilt_mod_zoom_desc">اضغط مطولًا للتقريب مثل OptiFine</string>
     <string name="zoom_level_label">مستوى التقريب:</string>

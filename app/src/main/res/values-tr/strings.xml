@@ -646,8 +646,6 @@
     <string name="mod_config_hide_launcher_hud">Başlatıcı HUD\'unu ve kaplama düğmelerini de gizle</string>
     <string name="inbuilt_mod_autosprint">Otomatik koşma</string>
     <string name="inbuilt_mod_autosprint_desc">Koşmayı aç/kapat</string>
-    <string name="inbuilt_mod_chick_pet">Evcil civciv</string>
-    <string name="inbuilt_mod_chick_pet_desc">Etrafta yürüyen, uyuyan ve dokunulunca koşan sevimli piksel civciv!</string>
     <string name="inbuilt_mod_zoom">Yakınlaştır</string>
     <string name="inbuilt_mod_zoom_desc">OptiFine yakınlaştırması gibi basılı tutarak yakınlaştır</string>
     <string name="zoom_level_label">Yakınlaştırma Seviyesi:</string>

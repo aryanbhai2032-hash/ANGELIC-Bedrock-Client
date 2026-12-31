@@ -12,7 +12,7 @@
 [![ABI](https://img.shields.io/badge/ABI-arm64--v8a-9333EA.svg)](docs/COMPATIBILITY.md)
 [![CI](https://github.com/aryanbhai2032-hash/ANGELIC-Bedrock-Client/actions/workflows/angelic-ci.yml/badge.svg)](https://github.com/aryanbhai2032-hash/ANGELIC-Bedrock-Client/actions/workflows/angelic-ci.yml)
 
-[Download `ANGELIC_V1.apk`](https://github.com/aryanbhai2032-hash/ANGELIC-Bedrock-Client/releases/latest) · [Features](docs/FEATURES.md) · [Compatibility](docs/COMPATIBILITY.md) · [Architecture](docs/ARCHITECTURE.md) · [Build Guide](docs/BUILDING.md) · [Changelog](CHANGELOG.md)
+[Download `ANGELIC_V2.apk`](https://github.com/aryanbhai2032-hash/ANGELIC-Bedrock-Client/releases/latest) · [Features](docs/FEATURES.md) · [Compatibility](docs/COMPATIBILITY.md) · [Architecture](docs/ARCHITECTURE.md) · [Build Guide](docs/BUILDING.md) · [Changelog](CHANGELOG.md)
 
 </div>
 
@@ -20,7 +20,7 @@
 
 ## About ANGELIC Launcher
 
-**ANGELIC** is an advanced, open-source **Minecraft Bedrock Pocket Edition launcher for Android** designed for players who want fast multi-version launching, native mod management, clean world and pack tools, and a **Heavenly Dark Glass** landscape interface inspired by modern desktop Minecraft clients.
+**ANGELIC** is an advanced, open-source **Minecraft Bedrock Pocket Edition launcher for Android** designed for players who want fast multi-version launching, native mod management, clean world and pack tools, and an **Obsidian-Violet Dark Glass** responsive interface inspired by modern desktop Minecraft clients.
 
 Powered by a hybrid **Rust core (`libangelic_core.so`) + Kotlin / Jetpack Compose + C++ / JNI** engine and built on top of [LiteLDev/LeviLauncher-Android](https://github.com/LiteLDev/LeviLauncher-Android) (Apache-2.0), ANGELIC preserves proven Bedrock Edition launch infrastructure while adding a custom visual identity, animated opening splash, live in-world HUD customization, guarded SDK initialization, and automatic mobile-storage crash logging.
 
@@ -28,12 +28,12 @@ Powered by a hybrid **Rust core (`libangelic_core.so`) + Kotlin / Jetpack Compos
 
 ---
 
-## Download & Install (`ANGELIC_V1.apk`)
+## Download & Install (`ANGELIC_V2.apk`)
 
-1. Open the [**Latest GitHub Release**](https://github.com/aryanbhai2032-hash/ANGELIC-Bedrock-Client/releases/latest) and download **`ANGELIC_V1.apk`** (arm64-v8a).
+1. Open the [**Latest GitHub Release**](https://github.com/aryanbhai2032-hash/ANGELIC-Bedrock-Client/releases/latest) and download **`ANGELIC_V2.apk`** (arm64-v8a).
 2. **Important:** If you already have **LeviLauncher** installed, uninstall it first. Prebuilt `libgxcore.so` requires the `org.levimc.launcher` Android package ID (`FNV1a-64` check inside `JNI_OnLoad`), so Android will reject an install over a differently signed build. All visible branding, icons, splash screen, and UI are **ANGELIC**.
-3. Install `ANGELIC_V1.apk` and grant permission to install unknown apps if prompted.
-4. Make sure a legitimate copy of Minecraft: Bedrock Edition (`1.21.80+`, including `1.26.71.1`) is installed from Google Play, then launch **ANGELIC** in landscape mode.
+3. Install `ANGELIC_V2.apk` and grant permission to install unknown apps if prompted.
+4. Make sure a legitimate copy of Minecraft: Bedrock Edition (`1.21.80+`, including `1.26.71.1`) is installed from Google Play, then launch **ANGELIC**.
 
 ---
 

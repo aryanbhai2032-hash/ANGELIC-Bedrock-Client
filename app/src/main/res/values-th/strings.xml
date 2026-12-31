@@ -643,8 +643,6 @@
     <string name="mod_config_hide_launcher_hud">ซ่อน HUD ของตัวเปิดเกมและปุ่มลอยด้วย</string>
     <string name="inbuilt_mod_autosprint">วิ่งอัตโนมัติ</string>
     <string name="inbuilt_mod_autosprint_desc">สลับการวิ่งอัตโนมัติ</string>
-    <string name="inbuilt_mod_chick_pet">ลูกเจี๊ยบสัตว์เลี้ยง</string>
-    <string name="inbuilt_mod_chick_pet_desc">ลูกเจี๊ยบพิกเซลน่ารักที่เดิน นอน และวิ่งเมื่อสัมผัส!</string>
     <string name="inbuilt_mod_zoom">ซูม</string>
     <string name="inbuilt_mod_zoom_desc">กดค้างเพื่อซูมเหมือน OptiFine</string>
     <string name="zoom_level_label">ระดับซูม:</string>

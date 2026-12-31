@@ -121,9 +121,12 @@ final class ModMenuSettingsView {
         }
         page.addView(swatches);
         slider(R.string.mm_text_size, 0, "text_scale", prefs.textScale(), 85, 135, "%");
-        slider(R.string.mm_corners, 0, "radius", prefs.radius(), 6, 22, " dp");
-        slider(R.string.mw_element_corners, 0, "element_radius", prefs.elementRadius(), 3, 14, " dp");
-        boundSlider(R.string.mod_menu_opacity, R.string.mm_opacity_hint, R.id.seekbar_mod_menu_opacity, R.id.text_mod_menu_opacity, 70, 100);
+        slider(R.string.mm_corners, 0, "radius", prefs.radius(), 8, 26, " dp");
+        slider(R.string.mw_element_corners, 0, "element_radius", prefs.elementRadius(), 4, 18, " dp");
+        sliderText("Glow Intensity", "Cosmic neon bloom strength", "glow_intensity", prefs.glowIntensity(), 0, 100, "%");
+        sliderText("Border Intensity", "Frame and card edge illumination", "border_intensity", prefs.borderIntensity(), 0, 100, "%");
+        sliderText("Animation Speed", "Orb breathing and transitions (0 = perf mode)", "animation_speed", prefs.animationSpeed(), 0, 100, "%");
+        boundSlider(R.string.mod_menu_opacity, R.string.mm_opacity_hint, R.id.seekbar_mod_menu_opacity, R.id.text_mod_menu_opacity, 50, 100);
     }
 
     private void modeControl() {
@@ -146,7 +149,7 @@ final class ModMenuSettingsView {
             option.setMinHeight(theme.dp(40));
             option.setPadding(theme.dp(6), theme.dp(6), theme.dp(6), theme.dp(6));
             option.setTextColor(selected ? Color.WHITE : theme.text);
-            option.setBackground(theme.touch(selected ? theme.primary : theme.raised, theme.corner, !selected));
+            option.setBackground(selected ? theme.glowPill(theme.corner) : theme.touch(theme.raised, theme.corner, true));
             option.setSelected(selected);
             option.setFocusable(true);
             option.setContentDescription(context.getString(R.string.mm_color_mode) + ": " + context.getString(names[i]));
@@ -168,7 +171,7 @@ final class ModMenuSettingsView {
         boolean compact = InbuiltModManager.getInstance(context).isModMenuCompact();
         slider(R.string.mm_menu_width, 0, compact ? "list_width" : "width", prefs.width(compact), 35, 100, "%");
         slider(R.string.mm_menu_height, 0, "height", prefs.height(), 55, 100, "%");
-        slider(R.string.mm_backdrop, 0, "dim", prefs.dim(), 0, 60, "%");
+        slider(R.string.mm_backdrop, 0, "dim", prefs.dim(), 0, 75, "%");
         LinearLayout row = row(R.string.mm_window_position, R.string.mm_move_hint);
         TextView reset = control(row, context.getString(R.string.reset));
         reset.setOnClickListener(v -> { prefs.resetPosition(); changed.run(); });
@@ -176,11 +179,9 @@ final class ModMenuSettingsView {
 
     private void floatingButton() {
         page = pages.get(2);
-        slider(R.string.mm_button_size, 0, "button_size", prefs.buttonSize(), 32, 76, " dp");
-        choose(R.string.mm_button_shape, 0, strings(R.string.mm_rounded, R.string.mm_circle, R.string.mm_minimal), prefs.buttonShape(), value -> {
-            prefs.put("button_shape", value); changed.run();
-        });
-        boundSlider(R.string.mod_menu_button_opacity, 0, R.id.seekbar_mod_menu_button_opacity, R.id.text_mod_menu_button_opacity, 0, 100);
+        slider(R.string.mm_button_size, 0, "button_size", prefs.buttonSize(), 32, 84, " dp");
+        settingToggleText("Orb Glow & Breathing", "orb_glow", prefs.orbGlow());
+        boundSlider(R.string.mod_menu_button_opacity, 0, R.id.seekbar_mod_menu_button_opacity, R.id.text_mod_menu_button_opacity, 25, 100);
         toggle(R.string.mm_pause_only, R.string.mm_pause_only_hint, R.id.switch_pause_menu_only);
     }
 
@@ -261,6 +262,62 @@ final class ModMenuSettingsView {
         CompoundButton control = toggle(title, 0, View.generateViewId());
         control.setChecked(value);
         control.setOnCheckedChangeListener((button, checked) -> { prefs.put(key, checked); live.accept(key); });
+    }
+
+    private void settingToggleText(String title, String key, boolean value) {
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(theme.dp(10), theme.dp(7), theme.dp(9), theme.dp(7));
+        row.setMinimumHeight(theme.dp(48));
+        row.setBackground(theme.shape(theme.raised, theme.corner, true));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.setMargins(0, theme.dp(3), 0, theme.dp(3));
+        page.addView(row, params);
+        row.addView(theme.label(title, 12, true), new LinearLayout.LayoutParams(0, -2, 1));
+        ModMenuToggle control = new ModMenuToggle(context);
+        control.setChecked(value);
+        control.setContentDescription(title);
+        theme.toggle(control);
+        control.setOnCheckedChangeListener((button, checked) -> { prefs.put(key, checked); live.accept(key); });
+        row.addView(control, new LinearLayout.LayoutParams(theme.dp(44), theme.dp(40)));
+        row.setOnClickListener(v -> control.setChecked(!control.isChecked()));
+    }
+
+    private void sliderText(String title, String description, String key, int value, int min, int max, String unit) {
+        LinearLayout box = new LinearLayout(context);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(theme.dp(3), theme.dp(8), theme.dp(3), 0);
+        LinearLayout heading = new LinearLayout(context);
+        heading.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout labels = new LinearLayout(context);
+        labels.setOrientation(LinearLayout.VERTICAL);
+        labels.addView(theme.label(title, 12, true));
+        if (description != null && !description.isEmpty()) {
+            TextView desc = theme.label(description, 10, false);
+            desc.setPadding(0, theme.dp(2), 0, 0);
+            labels.addView(desc);
+        }
+        heading.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView amount = theme.label(value(value, unit), 10, false);
+        heading.addView(amount);
+        box.addView(heading, new LinearLayout.LayoutParams(-1, -2));
+        page.addView(box, new LinearLayout.LayoutParams(-1, -2));
+        SeekBar seek = new SeekBar(context);
+        seek.setMin(min); seek.setMax(max); seek.setProgress(value);
+        seek.setContentDescription(title);
+        theme.seek(seek);
+        box.addView(seek, new LinearLayout.LayoutParams(-1, theme.dp(36)));
+        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                if (!fromUser) return;
+                amount.setText(value(progress, unit));
+                prefs.put(key, progress);
+                live.accept(key);
+            }
+            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
+            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
+        });
     }
 
     private void slider(int title, int description, String key, int value, int min, int max, String unit) {

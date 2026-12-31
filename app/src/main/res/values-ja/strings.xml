@@ -646,8 +646,6 @@
     <string name="mod_config_hide_launcher_hud">ランチャーの HUD とオーバーレイボタンも非表示にする</string>
     <string name="inbuilt_mod_autosprint">オートスプリント</string>
     <string name="inbuilt_mod_autosprint_desc">スプリントのオン/オフを切り替える</string>
-    <string name="inbuilt_mod_chick_pet">ひよこペット</string>
-    <string name="inbuilt_mod_chick_pet_desc">歩き回り、眠り、触ると走る可愛いピクセルひよこ！</string>
     <string name="inbuilt_mod_zoom">ズーム</string>
     <string name="inbuilt_mod_zoom_desc">長押しでズームイン (OptiFine風)</string>
     <string name="zoom_level_label">ズームレベル:</string>

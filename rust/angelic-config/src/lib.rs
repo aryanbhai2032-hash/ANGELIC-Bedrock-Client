@@ -20,6 +20,11 @@ pub enum ConfigError {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum ThemeMode {
+    CosmicBloom,
+    MidnightPurple,
+    ElectricBlue,
+    MagentaEclipse,
+    OriginalAngelic,
     HeavenlyDarkGlass,
     LightGlass,
 }
@@ -183,6 +188,10 @@ pub struct ThemeConfig {
     pub panel_opacity: f32,
     pub animation_intensity: f32,
     pub reduced_motion: bool,
+    pub border_intensity: f32,
+    pub orb_size_dp: u32,
+    pub orb_opacity: u32,
+    pub orb_glow: bool,
     pub background_style: String,
 }
 
@@ -195,10 +204,14 @@ impl Default for ThemeConfig {
             blur_intensity: 0.62,
             bloom_enabled: true,
             bloom_intensity: 0.72,
-            glow_intensity: 0.72,
+            glow_intensity: 0.78,
             panel_opacity: 0.68,
             animation_intensity: 0.85,
             reduced_motion: false,
+            border_intensity: 0.78,
+            orb_size_dp: 50,
+            orb_opacity: 88,
+            orb_glow: true,
             background_style: "angelic_waves".to_string(),
         }
     }
@@ -337,6 +350,45 @@ pub fn default_hud_layout() -> Vec<HudElementLayout> {
             locked: false,
         },
         HudElementLayout {
+            id: "clock_hud".into(),
+            label: "Clock".into(),
+            enabled: false,
+            x: 0.80,
+            y: 0.24,
+            scale: 0.95,
+            opacity: 0.88,
+            text_size_sp: 12.0,
+            color_hex: "#F7F2FF".into(),
+            bg_color_hex: "#171126".into(),
+            locked: false,
+        },
+        HudElementLayout {
+            id: "direction_hud".into(),
+            label: "Direction".into(),
+            enabled: false,
+            x: 0.44,
+            y: 0.04,
+            scale: 0.95,
+            opacity: 0.88,
+            text_size_sp: 12.0,
+            color_hex: "#B58AFF".into(),
+            bg_color_hex: "#171126".into(),
+            locked: false,
+        },
+        HudElementLayout {
+            id: "player_info".into(),
+            label: "Player Info".into(),
+            enabled: false,
+            x: 0.03,
+            y: 0.34,
+            scale: 0.92,
+            opacity: 0.88,
+            text_size_sp: 11.0,
+            color_hex: "#F7F2FF".into(),
+            bg_color_hex: "#171126".into(),
+            locked: false,
+        },
+        HudElementLayout {
             id: "keystrokes_hud".into(),
             label: "Keystrokes".into(),
             enabled: false,
@@ -424,6 +476,9 @@ impl AngelicConfig {
         self.theme.glow_intensity = self.theme.glow_intensity.clamp(0.0, 1.0);
         self.theme.panel_opacity = self.theme.panel_opacity.clamp(0.35, 0.98);
         self.theme.animation_intensity = self.theme.animation_intensity.clamp(0.0, 1.0);
+        self.theme.border_intensity = self.theme.border_intensity.clamp(0.0, 1.0);
+        self.theme.orb_size_dp = self.theme.orb_size_dp.clamp(32, 84);
+        self.theme.orb_opacity = self.theme.orb_opacity.clamp(25, 100);
 
         if self.hud_layout.is_empty() {
             self.hud_layout = default_hud_layout();
@@ -534,16 +589,23 @@ mod tests {
         cfg.theme.blur_intensity = 4.0;
         cfg.theme.bloom_intensity = -1.0;
         cfg.theme.panel_opacity = 0.01;
+        cfg.theme.border_intensity = -1.0;
+        cfg.theme.orb_size_dp = 200;
+        cfg.theme.orb_opacity = 5;
         cfg.game.mod_menu_opacity = 5;
         cfg.floating_window.button_x_norm = 2.0;
         cfg.floating_window.button_size_dp = 10;
         cfg.hud_layout[0].scale = 99.0;
         cfg.validate_and_clamp();
         assert_eq!(cfg.theme.accent_hex, "#9B5CFF");
+        assert_eq!(cfg.theme.mode, ThemeMode::HeavenlyDarkGlass);
         assert!((cfg.theme.glow_intensity - 1.0).abs() < f32::EPSILON);
         assert!((cfg.theme.blur_intensity - 1.0).abs() < f32::EPSILON);
         assert!((cfg.theme.bloom_intensity - 0.0).abs() < f32::EPSILON);
         assert!((cfg.theme.panel_opacity - 0.35).abs() < f32::EPSILON);
+        assert!((cfg.theme.border_intensity - 0.0).abs() < f32::EPSILON);
+        assert_eq!(cfg.theme.orb_size_dp, 84);
+        assert_eq!(cfg.theme.orb_opacity, 25);
         assert_eq!(cfg.game.mod_menu_opacity, 50);
         assert!((cfg.floating_window.button_x_norm - 0.95).abs() < f32::EPSILON);
         assert_eq!(cfg.floating_window.button_size_dp, 40);

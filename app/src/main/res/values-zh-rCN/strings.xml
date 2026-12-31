@@ -646,8 +646,6 @@
     <string name="mod_config_hide_launcher_hud">同时隐藏启动器 HUD 和悬浮按钮</string>
     <string name="inbuilt_mod_autosprint">自动疾跑</string>
     <string name="inbuilt_mod_autosprint_desc">切换疾跑开启/关闭</string>
-    <string name="inbuilt_mod_chick_pet">小鸡宠物</string>
-    <string name="inbuilt_mod_chick_pet_desc">一只可爱的像素小鸡，会四处走动、睡觉，触摸它会跑开！</string>
     <string name="inbuilt_mod_zoom">缩放</string>
     <string name="inbuilt_mod_zoom_desc">按住放大，类似 OptiFine 缩放</string>
     <string name="zoom_level_label">缩放级别：</string>

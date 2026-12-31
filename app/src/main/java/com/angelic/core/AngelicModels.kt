@@ -88,10 +88,14 @@ data class ThemeConfig(
     @SerializedName("blur_intensity") val blurIntensity: Float = 0.62f,
     @SerializedName("bloom_enabled") val bloomEnabled: Boolean = true,
     @SerializedName("bloom_intensity") val bloomIntensity: Float = 0.72f,
-    @SerializedName("glow_intensity") val glowIntensity: Float = 0.72f,
+    @SerializedName("glow_intensity") val glowIntensity: Float = 0.78f,
     @SerializedName("panel_opacity") val panelOpacity: Float = 0.68f,
     @SerializedName("animation_intensity") val animationIntensity: Float = 0.85f,
     @SerializedName("reduced_motion") val reducedMotion: Boolean = false,
+    @SerializedName("border_intensity") val borderIntensity: Float = 0.78f,
+    @SerializedName("orb_size_dp") val orbSizeDp: Int = 50,
+    @SerializedName("orb_opacity") val orbOpacity: Int = 88,
+    @SerializedName("orb_glow") val orbGlow: Boolean = true,
     @SerializedName("background_style") val backgroundStyle: String = "angelic_waves"
 )
 

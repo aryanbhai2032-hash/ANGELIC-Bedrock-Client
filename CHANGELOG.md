@@ -24,6 +24,16 @@
 - Updated Rust workspace version to `2.1.0` with backward-compatible serde defaults verified by unit tests (`deserializes_v1_config_with_v21_defaults`).
 - Updated `docs/FEATURE_COMPARISON.md`, `docs/COMPATIBILITY.md`, and `README.md` for `v2.1.0`.
 
+## [2.0.0] - 2026-12-29
+
+### Added
+- Cosmic Bloom Reborn theme variants, `ModMenuSurface` ambient neon-violet glow, `ModMenuToggle` glow toggles, and `ModMenuSettingsView` glow/border/orb controls.
+- Four new real Rust modules & overlays: **Clock HUD** (`clock_hud`), **Direction HUD** (`direction_hud` via Android `SensorManager`), **Player Info HUD** (`player_info` via `MsftAccountStore`), and **Screenshot Mode** (`screenshot_mode`).
+- Updated `docs/ARCHITECTURE.md` and `docs/BUILDING.md` with `org.levimc.launcher` `applicationId` notes, and updated CI release asset naming to `ANGELIC_V2.apk` / `ANGELIC_V2-unsigned-release.apk`.
+
+### Removed
+- Removed legacy `ChickPetOverlay` (`chick_pet`) companion module and unused sprite drawables.
+
 ## [v.1.1.1] - 2026-12-28
 
 ### Changed

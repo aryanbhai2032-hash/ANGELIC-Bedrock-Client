@@ -67,9 +67,6 @@ public final class InbuiltModuleProvider {
         mods.add(create(activity, manager, overlayManager, ModIds.AUTO_SPRINT,
                 R.string.inbuilt_mod_autosprint, R.string.inbuilt_mod_autosprint_desc,
                 groupName));
-        mods.add(create(activity, manager, overlayManager, ModIds.CHICK_PET,
-                R.string.inbuilt_mod_chick_pet, R.string.inbuilt_mod_chick_pet_desc,
-                groupName));
         mods.add(create(activity, manager, overlayManager, ModIds.ZOOM,
                 R.string.inbuilt_mod_zoom, R.string.inbuilt_mod_zoom_desc,
                 groupName));
@@ -132,7 +129,7 @@ public final class InbuiltModuleProvider {
 
     private static RuntimeConfigSchema createLocalConfigSchema(Context context, UnifiedMod mod) {
         String modId = mod.getId();
-        if (ModIds.CHICK_PET.equals(modId) || ModIds.MORE_BUTTONS.equals(modId)) return null;
+        if (ModIds.MORE_BUTTONS.equals(modId)) return null;
         boolean hotbar = ModIds.HOTBAR_SLOT.equals(modId);
         boolean gyro = ModIds.GYRO.equals(modId);
         boolean zoom = ModIds.ZOOM.equals(modId);
@@ -242,31 +239,29 @@ public final class InbuiltModuleProvider {
                     UnifiedMod.ConfigType.BUTTON, "", "", "", ""));
             return configs;
         }
-        if (!ModIds.CHICK_PET.equals(modId)) {
-            if (!ModIds.HOTBAR_SLOT.equals(modId)) {
-                configs.add(config(CFG_OVERLAY_SIZE,
-                        context.getString(ModIds.FPS_DISPLAY.equals(modId) || ModIds.CPS_DISPLAY.equals(modId)
-                                ? R.string.mod_config_display_size_dp : R.string.mod_config_overlay_button_size_dp),
-                        UnifiedMod.ConfigType.SLIDER_INT,
-                        "56", "20", "100",
-                        String.valueOf(manager.getOverlayButtonSize(modId))));
-                configs.add(config(CFG_OVERLAY_OPACITY,
-                        context.getString(R.string.mod_config_overlay_opacity_percent),
-                        UnifiedMod.ConfigType.SLIDER_INT,
-                        "100", "0", "100",
-                        String.valueOf(manager.getOverlayOpacity(modId))));
-            }
-            configs.add(config(CFG_OVERLAY_LOCK,
-                    context.getString(R.string.overlay_button_lock),
-                    UnifiedMod.ConfigType.TOGGLE,
-                    "false", "", "",
-                    String.valueOf(manager.isOverlayLocked(modId))));
-            configs.add(config(CFG_OVERLAY_SHOW_EVERYWHERE,
-                    context.getString(R.string.mod_config_overlay_show_everywhere),
-                    UnifiedMod.ConfigType.TOGGLE,
-                    "false", "", "",
-                    String.valueOf(manager.isOverlayShowEverywhere(modId))));
+        if (!ModIds.HOTBAR_SLOT.equals(modId)) {
+            configs.add(config(CFG_OVERLAY_SIZE,
+                    context.getString(ModIds.FPS_DISPLAY.equals(modId) || ModIds.CPS_DISPLAY.equals(modId)
+                            ? R.string.mod_config_display_size_dp : R.string.mod_config_overlay_button_size_dp),
+                    UnifiedMod.ConfigType.SLIDER_INT,
+                    "56", "20", "100",
+                    String.valueOf(manager.getOverlayButtonSize(modId))));
+            configs.add(config(CFG_OVERLAY_OPACITY,
+                    context.getString(R.string.mod_config_overlay_opacity_percent),
+                    UnifiedMod.ConfigType.SLIDER_INT,
+                    "100", "0", "100",
+                    String.valueOf(manager.getOverlayOpacity(modId))));
         }
+        configs.add(config(CFG_OVERLAY_LOCK,
+                context.getString(R.string.overlay_button_lock),
+                UnifiedMod.ConfigType.TOGGLE,
+                "false", "", "",
+                String.valueOf(manager.isOverlayLocked(modId))));
+        configs.add(config(CFG_OVERLAY_SHOW_EVERYWHERE,
+                context.getString(R.string.mod_config_overlay_show_everywhere),
+                UnifiedMod.ConfigType.TOGGLE,
+                "false", "", "",
+                String.valueOf(manager.isOverlayShowEverywhere(modId))));
 
         if (ModIds.TOGGLE_HUD.equals(modId)) {
             configs.add(config(CFG_HIDE_LAUNCHER_HUD,
@@ -368,7 +363,7 @@ public final class InbuiltModuleProvider {
                     "5", "0", "100",
                     String.valueOf(manager.getGyroDeadzone())));
         }
-        if (!ModIds.CHICK_PET.equals(modId) && !ModIds.AUTO_SPRINT.equals(modId) && !ModIds.ZOOM.equals(modId)) {
+        if (!ModIds.AUTO_SPRINT.equals(modId) && !ModIds.ZOOM.equals(modId)) {
             configs.add(activationKeybind(context, manager, modId));
         }
         return configs;

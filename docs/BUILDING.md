@@ -60,7 +60,7 @@ Optional release build (unsigned unless keystore signing is configured):
 
 ## Optional Third-Party SDKs
 
-- **Firebase** (`google-services` + Crashlytics + Messaging): Place your own `app/google-services.json` (package name `com.angelic.client`) to enable Firebase plugins. When absent, ANGELIC builds cleanly offline and uses local `xCrash` crash logs.
+- **Firebase** (`google-services` + Crashlytics + Messaging): Place your own `app/google-services.json` (package name `org.levimc.launcher`) to enable Firebase plugins. When absent, ANGELIC builds cleanly offline and uses local `xCrash` crash logs.
 - **Discord Social SDK**: Place `discord_partner_sdk.aar` in `app/libs/` and set `application_id` in `discord.properties`. When absent, Discord Rich Presence reports unavailable cleanly.
 
 ## Troubleshooting

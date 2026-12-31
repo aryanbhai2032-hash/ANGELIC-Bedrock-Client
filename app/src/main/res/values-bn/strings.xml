@@ -646,8 +646,6 @@
     <string name="mod_config_hide_launcher_hud">লঞ্চারের HUD ও ওভারলে বোতামও লুকান।</string>
     <string name="inbuilt_mod_autosprint">অটো স্প্রিন্ট</string>
     <string name="inbuilt_mod_autosprint_desc">স্প্রিন্ট চালু/বন্ধ করুন</string>
-    <string name="inbuilt_mod_chick_pet">ছানা পোষা প্রাণী</string>
-    <string name="inbuilt_mod_chick_pet_desc">একটি মিষ্টি পিক্সেল ছানা, যা হাঁটে, ঘুমায় এবং ছুঁলে দৌড়ায়!</string>
     <string name="inbuilt_mod_zoom">জুম</string>
     <string name="inbuilt_mod_zoom_desc">OptiFine-এর মতো জুম করতে চেপে ধরুন।</string>
     <string name="zoom_level_label">জুমের মাত্রা:</string>
