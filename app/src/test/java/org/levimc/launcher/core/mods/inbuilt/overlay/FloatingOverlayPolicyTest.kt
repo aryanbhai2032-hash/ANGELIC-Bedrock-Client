@@ -75,4 +75,30 @@ class FloatingOverlayPolicyTest {
         // HUD Editor mode temporarily hides icon
         assertFalse(FloatingOverlayPolicy.shouldShowAccessIcon(true, false, false, true, false, false))
     }
+
+    @Test
+    fun moduleOverlaysVisibleDuringModuleHudEditorEvenWhenPaused() {
+        // (hudEditorMode, angelicWidgetEditorActive, hideLauncherOverlays, showGameOverlays, showEverywhere)
+        // Editing modules while Minecraft is paused: MUST stay visible and draggable!
+        assertTrue(FloatingOverlayPolicy.shouldShowLegacyModuleOverlay(true, false, false, false, false))
+        assertTrue(FloatingOverlayPolicy.shouldShowLegacyModuleOverlay(true, false, true, false, false))
+        // While separate ANGELIC widget editor owns touch input: legacy module overlays hide
+        assertFalse(FloatingOverlayPolicy.shouldShowLegacyModuleOverlay(true, true, false, true, true))
+        // Normal gameplay / paused states
+        assertTrue(FloatingOverlayPolicy.shouldShowLegacyModuleOverlay(false, false, false, true, false))
+        assertFalse(FloatingOverlayPolicy.shouldShowLegacyModuleOverlay(false, false, false, false, false))
+        assertTrue(FloatingOverlayPolicy.shouldShowLegacyModuleOverlay(false, false, false, false, true))
+        assertFalse(FloatingOverlayPolicy.shouldShowLegacyModuleOverlay(false, false, true, true, false))
+    }
+
+    @Test
+    fun floatingMenuWindowStaysOpenWhileHostingModuleHudEditor() {
+        // While editing module HUD, showAccessIcon is false, but ModMenuOverlay hosts hud_editor_tools
+        assertFalse(FloatingOverlayPolicy.shouldCloseFloatingMenu(false, false, true))
+        assertFalse(FloatingOverlayPolicy.shouldCloseFloatingMenu(false, true, true))
+        // Outside module HUD editor, losing the access icon or manual hide closes the menu
+        assertTrue(FloatingOverlayPolicy.shouldCloseFloatingMenu(false, false, false))
+        assertTrue(FloatingOverlayPolicy.shouldCloseFloatingMenu(true, true, false))
+        assertFalse(FloatingOverlayPolicy.shouldCloseFloatingMenu(true, false, false))
+    }
 }

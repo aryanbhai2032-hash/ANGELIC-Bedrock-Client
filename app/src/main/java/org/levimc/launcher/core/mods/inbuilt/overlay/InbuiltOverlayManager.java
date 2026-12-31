@@ -64,6 +64,8 @@ public class InbuiltOverlayManager {
     private String selectedDisplayModId;
     private HudEditorSelectionListener hudEditorSelectionListener;
     private boolean hudEditorMode = false;
+    private boolean angelicWidgetEditorActive = false;
+    private final Map<String, int[]> hudSnapshot = new HashMap<>();
     private int baseY = 150;
     private static final int SPACING = 70;
     private static final int START_X = 50;
@@ -173,10 +175,11 @@ public class InbuiltOverlayManager {
             angelicOverlays = new com.angelic.client.overlay.AngelicInGameOverlays(activity);
         }
         angelicOverlays.setOnRequestEnterEditor(() -> {
-            setHudEditorMode(true);
+            openAngelicWidgetEditor();
             return kotlin.Unit.INSTANCE;
         });
         angelicOverlays.setOnRequestExitEditor(() -> {
+            angelicWidgetEditorActive = false;
             setHudEditorMode(false);
             return kotlin.Unit.INSTANCE;
         });
@@ -339,13 +342,10 @@ public class InbuiltOverlayManager {
         }
 
         InbuiltModManager manager = InbuiltModManager.getInstance(activity);
-        
         android.util.DisplayMetrics metrics = activity.getResources().getDisplayMetrics();
-        int centerX = metrics.widthPixels / 2 - (int)(26 * metrics.density);
-        int centerY = metrics.heightPixels / 2 - (int)(26 * metrics.density);
-
-        int savedX = manager.getOverlayPositionX(modId, centerX);
-        int savedY = manager.getOverlayPositionY(modId, centerY);
+        int[] defPos = computeDefaultOverlayPosition(modId, metrics);
+        int savedX = manager.getOverlayPositionX(modId, defPos[0]);
+        int savedY = manager.getOverlayPositionY(modId, defPos[1]);
 
         switch (modId) {
             case ModIds.QUICK_DROP:
@@ -996,40 +996,160 @@ public class InbuiltOverlayManager {
         });
     }
 
+    private int[] computeDefaultOverlayPosition(String modId, android.util.DisplayMetrics metrics) {
+        float d = metrics.density;
+        int w = Math.max(1, metrics.widthPixels);
+        int h = Math.max(1, metrics.heightPixels);
+        int stepY = Math.round(58f * d);
+        int stepX = Math.round(64f * d);
+        int startX = Math.round(84f * d);
+        int startY = Math.round(18f * d);
+        int maxRows = Math.max(1, (h - Math.round(140f * d)) / Math.max(1, stepY));
+
+        int slot;
+        switch (modId) {
+            case ModIds.FPS_DISPLAY: slot = 0; break;
+            case ModIds.CPS_DISPLAY: slot = 1; break;
+            case ModIds.AUTO_SPRINT: slot = 2; break;
+            case ModIds.VIRTUAL_CURSOR: slot = 3; break;
+            case ModIds.TOGGLE_HUD: slot = 4; break;
+            case ModIds.ZOOM: slot = 5; break;
+            case ModIds.SNAPLOOK: slot = 6; break;
+            case ModIds.CAMERA_PERSPECTIVE: slot = 7; break;
+            case ModIds.QUICK_DROP: slot = 8; break;
+            case ModIds.GYRO: slot = 9; break;
+            default: slot = Math.abs(modId.hashCode()) % 10; break;
+        }
+        int col = slot / maxRows;
+        int row = slot % maxRows;
+        int x = Math.min(Math.max(0, w - Math.round(68f * d)), startX + col * stepX);
+        int y = Math.min(Math.max(0, h - Math.round(68f * d)), startY + row * stepY);
+        return new int[]{x, y};
+    }
+
+    public void captureHudSnapshot() {
+        hudSnapshot.clear();
+        InbuiltModManager manager = InbuiltModManager.getInstance(activity);
+        for (java.util.Map.Entry<String, BaseOverlayButton> entry : modOverlayMap.entrySet()) {
+            BaseOverlayButton btn = entry.getValue();
+            hudSnapshot.put(entry.getKey(), new int[]{
+                    btn.getCurrentX(),
+                    btn.getCurrentY(),
+                    manager.getOverlayButtonSize(btn.getOverlayConfigKey())
+            });
+        }
+        if (fpsDisplayOverlay != null) {
+            hudSnapshot.put(ModIds.FPS_DISPLAY, new int[]{
+                    fpsDisplayOverlay.getCurrentX(),
+                    fpsDisplayOverlay.getCurrentY(),
+                    manager.getOverlayButtonSize(ModIds.FPS_DISPLAY)
+            });
+        }
+        if (cpsDisplayOverlay != null) {
+            hudSnapshot.put(ModIds.CPS_DISPLAY, new int[]{
+                    cpsDisplayOverlay.getCurrentX(),
+                    cpsDisplayOverlay.getCurrentY(),
+                    manager.getOverlayButtonSize(ModIds.CPS_DISPLAY)
+            });
+        }
+    }
+
+    public void restoreHudSnapshot() {
+        InbuiltModManager manager = InbuiltModManager.getInstance(activity);
+        for (java.util.Map.Entry<String, int[]> entry : hudSnapshot.entrySet()) {
+            String key = entry.getKey();
+            int[] state = entry.getValue();
+            if (state == null || state.length < 3) continue;
+            manager.setOverlayPosition(key, state[0], state[1]);
+            if (ModIds.FPS_DISPLAY.equals(key) && fpsDisplayOverlay != null) {
+                manager.setOverlayButtonSize(ModIds.FPS_DISPLAY, state[2]);
+                fpsDisplayOverlay.applyConfigurationChanges();
+                fpsDisplayOverlay.updatePosition(state[0], state[1]);
+            } else if (ModIds.CPS_DISPLAY.equals(key) && cpsDisplayOverlay != null) {
+                manager.setOverlayButtonSize(ModIds.CPS_DISPLAY, state[2]);
+                cpsDisplayOverlay.applyConfigurationChanges();
+                cpsDisplayOverlay.updatePosition(state[0], state[1]);
+            } else {
+                BaseOverlayButton btn = modOverlayMap.get(key);
+                if (btn != null) {
+                    manager.setOverlayButtonSize(btn.getOverlayConfigKey(), state[2]);
+                    btn.applyConfigurationChanges();
+                    btn.updatePosition(state[0], state[1]);
+                }
+            }
+        }
+    }
+
+    public void openAngelicWidgetEditor() {
+        Runnable action = () -> {
+            if (disposed || activity.isFinishing() || activity.isDestroyed()) return;
+            boolean inWorld = FloatingOverlayPolicy.canOpenHudEditor(
+                    org.levimc.launcher.preloader.PreloaderInput.isHudScreenOpen(),
+                    org.levimc.launcher.preloader.PreloaderInput.isPauseMenuOpen());
+            if (!inWorld) {
+                android.widget.Toast.makeText(activity, "Enter a Minecraft world to edit HUD", android.widget.Toast.LENGTH_SHORT).show();
+                return;
+            }
+            releaseKeybinds();
+            if (modMenuOverlay != null && modMenuOverlay.isShowing()) {
+                modMenuOpenedFromButton = false;
+                modMenuOverlay.hide();
+            }
+            for (BaseOverlayButton overlay : overlays) {
+                overlay.setHudEditorMode(false);
+            }
+            if (fpsDisplayOverlay != null) fpsDisplayOverlay.setHudEditorMode(false);
+            if (cpsDisplayOverlay != null) cpsDisplayOverlay.setHudEditorMode(false);
+            if (hudOverlay != null) hudOverlay.setHudEditorMode(false);
+            selectHudEditorOverlay(null);
+            angelicWidgetEditorActive = true;
+            hudEditorMode = true;
+            if (angelicOverlays != null) {
+                angelicOverlays.setEditMode(true);
+            }
+            refreshRuntimeVisibility();
+        };
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) action.run();
+        else activity.runOnUiThread(action);
+    }
+
     public void setHudEditorMode(boolean active) {
         Runnable action = () -> {
             if (disposed || activity.isFinishing() || activity.isDestroyed()) return;
             if (active) {
-                boolean inWorld = org.levimc.launcher.preloader.PreloaderInput.isHudScreenOpen()
-                        || org.levimc.launcher.preloader.PreloaderInput.isPauseMenuOpen();
+                boolean inWorld = FloatingOverlayPolicy.canOpenHudEditor(
+                        org.levimc.launcher.preloader.PreloaderInput.isHudScreenOpen(),
+                        org.levimc.launcher.preloader.PreloaderInput.isPauseMenuOpen());
                 if (!inWorld) {
                     return;
                 }
                 releaseKeybinds();
-                if (modMenuOverlay != null && modMenuOverlay.isShowing()) {
-                    modMenuOpenedFromButton = false;
-                    modMenuOverlay.hide();
+                angelicWidgetEditorActive = false;
+                if (angelicOverlays != null && angelicOverlays.isEditing()) {
+                    angelicOverlays.setEditMode(false);
                 }
+                captureHudSnapshot();
+            } else {
+                angelicWidgetEditorActive = false;
             }
             boolean changed = hudEditorMode != active;
             hudEditorMode = active;
-            // Keep legacy overlays from blocking the unified ANGELIC editor touch surface
+
+            // Enable real drag/resize editing on all active module overlays!
             for (BaseOverlayButton overlay : overlays) {
-                overlay.setHudEditorMode(false);
+                overlay.setHudEditorMode(active);
             }
             if (fpsDisplayOverlay != null) {
-                fpsDisplayOverlay.setHudEditorMode(false);
+                fpsDisplayOverlay.setHudEditorMode(active);
             }
             if (cpsDisplayOverlay != null) {
-                cpsDisplayOverlay.setHudEditorMode(false);
+                cpsDisplayOverlay.setHudEditorMode(active);
             }
             if (hudOverlay != null) {
-                hudOverlay.setHudEditorMode(false);
+                hudOverlay.setHudEditorMode(active);
             }
-            if (angelicOverlays != null) {
-                if (active || changed || angelicOverlays.isEditing()) {
-                    angelicOverlays.setEditMode(active);
-                }
+            if (!active && angelicOverlays != null && (changed || angelicOverlays.isEditing())) {
+                angelicOverlays.setEditMode(false);
             }
 
             if (modMenuButton != null) {
@@ -1045,7 +1165,11 @@ public class InbuiltOverlayManager {
                 }
             }
 
-            selectHudEditorOverlay(null);
+            if (active) {
+                selectFirstHudEditorOverlay();
+            } else {
+                selectHudEditorOverlay(null);
+            }
             refreshRuntimeVisibility();
         };
         if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) action.run();
@@ -1064,6 +1188,8 @@ public class InbuiltOverlayManager {
             return;
         }
         selectedDisplayModId = null;
+        if (fpsDisplayOverlay != null) fpsDisplayOverlay.setHudEditorSelected(false);
+        if (cpsDisplayOverlay != null) cpsDisplayOverlay.setHudEditorSelected(false);
         if (selectedHudEditorOverlay == overlay) {
             notifySelectionListener();
             return;
@@ -1085,6 +1211,12 @@ public class InbuiltOverlayManager {
             selectedHudEditorOverlay = null;
         }
         selectedDisplayModId = modId;
+        if (fpsDisplayOverlay != null) {
+            fpsDisplayOverlay.setHudEditorSelected(ModIds.FPS_DISPLAY.equals(modId));
+        }
+        if (cpsDisplayOverlay != null) {
+            cpsDisplayOverlay.setHudEditorSelected(ModIds.CPS_DISPLAY.equals(modId));
+        }
         notifySelectionListener();
     }
 
@@ -1127,11 +1259,15 @@ public class InbuiltOverlayManager {
             return;
         }
         if (selectedDisplayModId != null) {
-            notifySelectionListener();
+            selectHudEditorDisplay(selectedDisplayModId);
             return;
         }
         if (!overlays.isEmpty()) {
             selectHudEditorOverlay(overlays.get(0));
+        } else if (fpsDisplayOverlay != null) {
+            selectHudEditorDisplay(ModIds.FPS_DISPLAY);
+        } else if (cpsDisplayOverlay != null) {
+            selectHudEditorDisplay(ModIds.CPS_DISPLAY);
         } else {
             selectHudEditorOverlay(null);
         }
@@ -1146,8 +1282,9 @@ public class InbuiltOverlayManager {
         
         for (java.util.Map.Entry<String, BaseOverlayButton> entry : modOverlayMap.entrySet()) {
             if (entry.getKey().startsWith(ModIds.HOTBAR_SLOT + ":")) continue;
-            manager.setOverlayPosition(entry.getKey(), centerX, centerY);
-            entry.getValue().updatePosition(centerX, centerY);
+            int[] pos = computeDefaultOverlayPosition(entry.getKey(), metrics);
+            manager.setOverlayPosition(entry.getKey(), pos[0], pos[1]);
+            entry.getValue().updatePosition(pos[0], pos[1]);
         }
 
         if (!hotbarSlotOverlayMap.isEmpty()) {
@@ -1174,12 +1311,14 @@ public class InbuiltOverlayManager {
         }
         
         if (fpsDisplayOverlay != null) {
-            manager.setOverlayPosition(ModIds.FPS_DISPLAY, centerX, centerY);
-            fpsDisplayOverlay.updatePosition(centerX, centerY);
+            int[] pos = computeDefaultOverlayPosition(ModIds.FPS_DISPLAY, metrics);
+            manager.setOverlayPosition(ModIds.FPS_DISPLAY, pos[0], pos[1]);
+            fpsDisplayOverlay.updatePosition(pos[0], pos[1]);
         }
         if (cpsDisplayOverlay != null) {
-            manager.setOverlayPosition(ModIds.CPS_DISPLAY, centerX, centerY);
-            cpsDisplayOverlay.updatePosition(centerX, centerY);
+            int[] pos = computeDefaultOverlayPosition(ModIds.CPS_DISPLAY, metrics);
+            manager.setOverlayPosition(ModIds.CPS_DISPLAY, pos[0], pos[1]);
+            cpsDisplayOverlay.updatePosition(pos[0], pos[1]);
         }
         
         java.util.Set<String> explicitHudModules = new java.util.HashSet<>();
@@ -1264,8 +1403,14 @@ public class InbuiltOverlayManager {
         int hotbarGameplayState = hotbarSlotOverlayMap.isEmpty() ? -1 : HotbarSlotMod.getGameplayVisibilityState();
         boolean hotbarGameplayVisible = hotbarGameplayState >= 0
                 ? hotbarGameplayState == 1 : showGameOverlays;
-        boolean hotbarVisible = !hideLauncherOverlays && !hudEditorMode && (hotbarGameplayVisible ||
-                manager.isOverlayShowEverywhere(ModIds.HOTBAR_SLOT));
+        boolean editingModuleHud = hudEditorMode && !angelicWidgetEditorActive;
+        boolean hotbarVisible = FloatingOverlayPolicy.shouldShowLegacyModuleOverlay(
+                hudEditorMode,
+                angelicWidgetEditorActive,
+                hideLauncherOverlays,
+                hotbarGameplayVisible,
+                manager.isOverlayShowEverywhere(ModIds.HOTBAR_SLOT)
+        );
 
         if (hotbarTrackingEnabled && hotbarVisible && !hotbarSlotOverlayMap.isEmpty()) {
             HotbarSlotMod.copyItemCounts(hotbarItemCounts);
@@ -1291,6 +1436,7 @@ public class InbuiltOverlayManager {
         stateHash = 31L * stateHash + (isShowingMenu ? 1L : 0L);
         stateHash = 31L * stateHash + (isFloatingModMenuButtonHidden ? 1L : 0L);
         stateHash = 31L * stateHash + (hudEditorMode ? 1L : 0L);
+        stateHash = 31L * stateHash + (angelicWidgetEditorActive ? 1L : 0L);
         stateHash = 31L * stateHash + (hotbarVisible ? 1L : 0L);
         stateHash = 31L * stateHash + overlays.size();
         for (BaseOverlayButton overlay : overlays) {
@@ -1344,15 +1490,15 @@ public class InbuiltOverlayManager {
                             manager.getOverlayPositionY(ModIds.MOD_MENU, baseY));
                 }
                 modMenuButton.setVisibility(visibility);
-                if (isModMenuShowing() && FloatingOverlayPolicy.shouldCloseFloatingMenu(showAccessIcon, manualHidden)) {
+                if (isModMenuShowing() && FloatingOverlayPolicy.shouldCloseFloatingMenu(showAccessIcon, manualHidden, editingModuleHud)) {
                     hideModMenu();
                 }
             }
 
             if (hudOverlay != null) {
-                int visibility = !hideLauncherOverlays && !hudEditorMode && showGameOverlays
-                        ? android.view.View.VISIBLE
-                        : android.view.View.GONE;
+                boolean showHud = FloatingOverlayPolicy.shouldShowLegacyModuleOverlay(
+                        hudEditorMode, angelicWidgetEditorActive, hideLauncherOverlays, showGameOverlays, false);
+                int visibility = showHud ? android.view.View.VISIBLE : android.view.View.GONE;
                 if (hudOverlay.getVisibility() != visibility) {
                     hudOverlay.setVisibility(visibility);
                 }
@@ -1360,31 +1506,39 @@ public class InbuiltOverlayManager {
 
             for (BaseOverlayButton overlay : overlays) {
                 if (overlay.overlayView != null) {
-                    boolean visible = !hudEditorMode && (overlay instanceof ToggleHudOverlay
-                            ? inbuiltVisible || manager.isOverlayShowEverywhere(overlay.getOverlayConfigKey())
-                            : !hideLauncherOverlays && (overlay instanceof HotbarSlotOverlay ? hotbarVisible :
-                            inbuiltVisible || manager.isOverlayShowEverywhere(overlay.getOverlayConfigKey())));
-                    int visibility = visible
-                            ? android.view.View.VISIBLE
-                            : android.view.View.GONE;
+                    boolean showEverywhere = manager.isOverlayShowEverywhere(overlay.getOverlayConfigKey());
+                    boolean visible;
+                    if (overlay instanceof ToggleHudOverlay) {
+                        visible = FloatingOverlayPolicy.shouldShowLegacyModuleOverlay(
+                                hudEditorMode, angelicWidgetEditorActive, false, showGameOverlays, showEverywhere);
+                    } else if (overlay instanceof HotbarSlotOverlay) {
+                        visible = hotbarVisible;
+                    } else {
+                        visible = FloatingOverlayPolicy.shouldShowLegacyModuleOverlay(
+                                hudEditorMode, angelicWidgetEditorActive, hideLauncherOverlays, showGameOverlays, showEverywhere);
+                    }
+                    int visibility = visible ? android.view.View.VISIBLE : android.view.View.GONE;
                     if (overlay.overlayView.getVisibility() != visibility) {
                         overlay.overlayView.setVisibility(visibility);
+                    }
+                    if (editingModuleHud && visible) {
+                        overlay.overlayView.bringToFront();
                     }
                 }
             }
 
             if (fpsDisplayOverlay != null) {
-                int visibility = !hideLauncherOverlays && !hudEditorMode && (inbuiltVisible || manager.isOverlayShowEverywhere(ModIds.FPS_DISPLAY))
-                        ? android.view.View.VISIBLE
-                        : android.view.View.GONE;
-                fpsDisplayOverlay.setVisibility(visibility);
+                boolean visible = FloatingOverlayPolicy.shouldShowLegacyModuleOverlay(
+                        hudEditorMode, angelicWidgetEditorActive, hideLauncherOverlays, showGameOverlays,
+                        manager.isOverlayShowEverywhere(ModIds.FPS_DISPLAY));
+                fpsDisplayOverlay.setVisibility(visible ? android.view.View.VISIBLE : android.view.View.GONE);
             }
 
             if (cpsDisplayOverlay != null) {
-                int visibility = !hideLauncherOverlays && !hudEditorMode && (inbuiltVisible || manager.isOverlayShowEverywhere(ModIds.CPS_DISPLAY))
-                        ? android.view.View.VISIBLE
-                        : android.view.View.GONE;
-                cpsDisplayOverlay.setVisibility(visibility);
+                boolean visible = FloatingOverlayPolicy.shouldShowLegacyModuleOverlay(
+                        hudEditorMode, angelicWidgetEditorActive, hideLauncherOverlays, showGameOverlays,
+                        manager.isOverlayShowEverywhere(ModIds.CPS_DISPLAY));
+                cpsDisplayOverlay.setVisibility(visible ? android.view.View.VISIBLE : android.view.View.GONE);
             }
         });
     }

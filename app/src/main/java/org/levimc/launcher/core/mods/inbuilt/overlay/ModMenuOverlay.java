@@ -374,11 +374,20 @@ public class ModMenuOverlay {
             updateHudEditorSizeControls(0);
         }
 
+        TextView versionLabel = overlayView.findViewById(R.id.mod_menu_version_label);
+        if (versionLabel != null) {
+            versionLabel.setText("Bedrock • v" + org.levimc.launcher.BuildConfig.VERSION_NAME);
+        }
+        View btnHudWidgets = overlayView.findViewById(R.id.btn_hud_widgets);
+        if (btnHudWidgets != null) {
+            btnHudWidgets.setOnClickListener(v -> openUnifiedHudEditor());
+        }
+
         if (navHudEditor != null) {
-            navHudEditor.setOnClickListener(v -> openUnifiedHudEditor());
+            navHudEditor.setOnClickListener(v -> openModuleHudEditor(modMenuContainer, hudEditorTools));
         }
         if (compactNavHudEditor != null) {
-            compactNavHudEditor.setOnClickListener(v -> openUnifiedHudEditor());
+            compactNavHudEditor.setOnClickListener(v -> openModuleHudEditor(modMenuContainer, hudEditorTools));
         }
         View.OnClickListener hideFloatingListener = v -> {
             InbuiltModManager imm = InbuiltModManager.getInstance(activity);
@@ -396,7 +405,7 @@ public class ModMenuOverlay {
         
         if (btnHudSave != null) {
             btnHudSave.setOnClickListener(v -> {
-                exitHudEditorMode(modMenuContainer, hudEditorTools);
+                exitHudEditorMode(modMenuContainer, hudEditorTools, false);
             });
         }
         
@@ -410,7 +419,7 @@ public class ModMenuOverlay {
 
         if (btnHudCancel != null) {
             btnHudCancel.setOnClickListener(v -> {
-                exitHudEditorMode(modMenuContainer, hudEditorTools);
+                exitHudEditorMode(modMenuContainer, hudEditorTools, true);
             });
         }
         
@@ -672,9 +681,21 @@ public class ModMenuOverlay {
         }
     }
 
+    private void openModuleHudEditor(View modMenuContainer, View hudEditorTools) {
+        boolean inWorld = FloatingOverlayPolicy.canOpenHudEditor(
+                org.levimc.launcher.preloader.PreloaderInput.isHudScreenOpen(),
+                org.levimc.launcher.preloader.PreloaderInput.isPauseMenuOpen());
+        if (!inWorld) {
+            android.widget.Toast.makeText(activity, "Enter a Minecraft world to edit HUD", android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+        enterHudEditorMode(modMenuContainer, hudEditorTools);
+    }
+
     private void openUnifiedHudEditor() {
-        boolean inWorld = org.levimc.launcher.preloader.PreloaderInput.isHudScreenOpen()
-                || org.levimc.launcher.preloader.PreloaderInput.isPauseMenuOpen();
+        boolean inWorld = FloatingOverlayPolicy.canOpenHudEditor(
+                org.levimc.launcher.preloader.PreloaderInput.isHudScreenOpen(),
+                org.levimc.launcher.preloader.PreloaderInput.isPauseMenuOpen());
         if (!inWorld) {
             android.widget.Toast.makeText(activity, "Enter a Minecraft world to edit HUD", android.widget.Toast.LENGTH_SHORT).show();
             return;
@@ -685,7 +706,7 @@ public class ModMenuOverlay {
         hideImmediateForEditor();
         InbuiltOverlayManager overlayManager = InbuiltOverlayManager.getInstance();
         if (overlayManager != null) {
-            overlayManager.setHudEditorMode(true);
+            overlayManager.openAngelicWidgetEditor();
         }
     }
 
@@ -986,41 +1007,20 @@ public class ModMenuOverlay {
         }
     }
 
-    private void exitHudEditorMode(View modMenuContainer, View hudEditorTools) {
+    private void exitHudEditorMode(View modMenuContainer, View hudEditorTools, boolean revert) {
         if (hudEditorTools != null) {
             hudEditorTools.setVisibility(View.GONE);
         }
-        if (overlayView != null) {
-            overlayView.setClickable(true);
-        }
-        if (wmParams != null && windowManager != null) {
-            wmParams.width = WindowManager.LayoutParams.MATCH_PARENT;
-            wmParams.height = WindowManager.LayoutParams.MATCH_PARENT;
-            wmParams.gravity = Gravity.CENTER;
-            wmParams.x = 0;
-            wmParams.y = 0;
-            windowManager.updateViewLayout(overlayView, wmParams);
-        } else if (overlayView != null && overlayView.getLayoutParams() instanceof FrameLayout.LayoutParams) {
-            FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) overlayView.getLayoutParams();
-            params.width = ViewGroup.LayoutParams.MATCH_PARENT;
-            params.height = ViewGroup.LayoutParams.MATCH_PARENT;
-            params.gravity = Gravity.CENTER;
-            params.leftMargin = 0;
-            params.topMargin = 0;
-            overlayView.setLayoutParams(params);
-        }
-        if (modMenuContainer != null) {
-            modMenuContainer.setVisibility(View.VISIBLE);
-            animateMenuEnter(modMenuContainer);
-        }
         InbuiltOverlayManager overlayManager = InbuiltOverlayManager.getInstance();
         if (overlayManager != null) {
-            overlayManager.setHudEditorMode(false);
+            if (revert) {
+                overlayManager.restoreHudSnapshot();
+            }
             overlayManager.setHudEditorSelectionListener(null);
+            overlayManager.setHudEditorMode(false);
         }
-        showModulesSection();
-        applyAppearance();
-        overlayView.post(this::updateMenuGeometry);
+        activeSection = MenuSection.MODULES;
+        hide();
     }
 
     private void updateHudEditorSizeControls(int sizeDp) {
@@ -1341,6 +1341,7 @@ public class ModMenuOverlay {
             InbuiltOverlayManager overlayManager = InbuiltOverlayManager.getInstance();
             if (overlayManager != null && overlayManager.isHudEditorMode()) {
                 overlayManager.setHudEditorSelectionListener(null);
+                overlayManager.setHudEditorMode(false);
             }
         }
         
@@ -1369,13 +1370,14 @@ public class ModMenuOverlay {
             else handler.post(clean);
         };
         
-        View menuContainer = overlayView.findViewById(R.id.mod_menu_container);
+        View rootToFade = overlayView;
+        View menuContainer = rootToFade.findViewById(R.id.mod_menu_container);
         if (menuContainer != null && menuContainer.getVisibility() == View.VISIBLE) {
             animateMenuExit(menuContainer, performHide);
+            rootToFade.animate().alpha(0f).setDuration(160).start();
         } else {
             performHide.run();
         }
-        overlayView.animate().alpha(0f).setDuration(160).start();
     }
     
     public boolean isShowing() {
@@ -1450,11 +1452,16 @@ public class ModMenuOverlay {
         View handle = overlayView.findViewById(R.id.hud_editor_drag_handle);
         handle.setBackground(theme.touch(theme.selected, 6, false));
         ((android.widget.ImageView) ((ViewGroup) handle).getChildAt(0)).setImageTintList(ColorStateList.valueOf(theme.secondary));
-        for (int id : new int[]{R.id.btn_hud_save, R.id.btn_hud_reset, R.id.btn_hud_cancel}) {
+        for (int id : new int[]{R.id.btn_hud_reset, R.id.btn_hud_save, R.id.btn_hud_cancel}) {
             ImageButton button = overlayView.findViewById(id);
             button.setBackgroundTintList(null);
             button.setImageTintList(ColorStateList.valueOf(theme.text));
             button.setBackground(theme.touch(Color.TRANSPARENT, 6, false));
+        }
+        TextView btnHudWidgets = overlayView.findViewById(R.id.btn_hud_widgets);
+        if (btnHudWidgets != null) {
+            btnHudWidgets.setTextColor(theme.text);
+            btnHudWidgets.setBackground(theme.touch(theme.selected, 6, true));
         }
         if (adapter != null) adapter.refreshTheme();
     }

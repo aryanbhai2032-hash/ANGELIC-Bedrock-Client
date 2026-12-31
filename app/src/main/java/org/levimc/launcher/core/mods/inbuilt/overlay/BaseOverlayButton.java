@@ -251,6 +251,8 @@ public abstract class BaseOverlayButton {
     }
 
     private boolean isHudEditorMode = false;
+    private android.graphics.drawable.Drawable originalBackground;
+    private boolean originalBackgroundCaptured = false;
     
     public void setHudEditorMode(boolean active) {
         this.isHudEditorMode = active;
@@ -265,6 +267,22 @@ public abstract class BaseOverlayButton {
         refreshHudEditorBackground();
     }
 
+    public int getCurrentX() {
+        if (wmParams != null) return wmParams.x;
+        if (overlayView != null && overlayView.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+            return ((FrameLayout.LayoutParams) overlayView.getLayoutParams()).leftMargin;
+        }
+        return InbuiltModManager.getInstance(activity).getOverlayPositionX(getModId(), 0);
+    }
+
+    public int getCurrentY() {
+        if (wmParams != null) return wmParams.y;
+        if (overlayView != null && overlayView.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+            return ((FrameLayout.LayoutParams) overlayView.getLayoutParams()).topMargin;
+        }
+        return InbuiltModManager.getInstance(activity).getOverlayPositionY(getModId(), 0);
+    }
+
     public String getOverlayConfigKey() {
         return getModId();
     }
@@ -275,10 +293,21 @@ public abstract class BaseOverlayButton {
 
     private void refreshHudEditorBackground() {
         if (overlayView != null) {
+            if (!originalBackgroundCaptured) {
+                originalBackground = overlayView.getBackground();
+                originalBackgroundCaptured = true;
+            }
             if (isHudEditorMode) {
-                overlayView.setBackgroundColor(isHudEditorSelected ? 0x664AE0A0 : 0x44FFFFFF);
+                android.graphics.drawable.GradientDrawable box = new android.graphics.drawable.GradientDrawable();
+                float density = activity.getResources().getDisplayMetrics().density;
+                box.setCornerRadius(10f * density);
+                box.setColor(isHudEditorSelected ? 0x669B5CFF : 0x33FFFFFF);
+                box.setStroke(Math.max(1, (int) ((isHudEditorSelected ? 2f : 1f) * density)),
+                        isHudEditorSelected ? 0xFFE2D4FF : 0xAAFFFFFF);
+                overlayView.setBackground(box);
+                overlayView.bringToFront();
             } else {
-                overlayView.setBackgroundColor(Color.TRANSPARENT);
+                overlayView.setBackground(originalBackground);
             }
         }
     }
