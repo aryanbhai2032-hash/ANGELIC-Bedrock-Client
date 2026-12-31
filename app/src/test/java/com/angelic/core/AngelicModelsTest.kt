@@ -70,4 +70,46 @@ class AngelicModelsTest {
         assertEquals("Combat", ModuleCategoryLabels.display("combat"))
         assertEquals("Misc", ModuleCategoryLabels.display("miscellaneous"))
     }
+
+    @Test
+    fun brandingOverlaysAndEditPillDefaultToFalse() {
+        val general = GeneralConfig()
+        assertFalse(general.showWatermark)
+        assertFalse(general.showLogoOverlay)
+        assertFalse(general.showBrandingBadge)
+        assertTrue(general.brandingMigratedV211)
+        assertFalse(FloatingWindowConfig().showEditHudPill)
+    }
+
+    @Test
+    fun brandingFlagsDeserializeIndependently() {
+        val raw = """
+            {
+              "client_enabled": true,
+              "show_watermark": false,
+              "show_logo_overlay": true,
+              "show_branding_badge": false,
+              "branding_migrated_v211": true
+            }
+        """.trimIndent()
+        val parsed = gson.fromJson(raw, GeneralConfig::class.java)
+        assertFalse(parsed.showWatermark)
+        assertTrue(parsed.showLogoOverlay)
+        assertFalse(parsed.showBrandingBadge)
+        assertTrue(parsed.brandingMigratedV211)
+    }
+
+    @Test
+    fun floatingWindowPreferencesArePreserved() {
+        val fw = FloatingWindowConfig()
+        assertTrue(fw.masterEnabled)
+        assertFalse(fw.autoPauseVisibility)
+        assertFalse(fw.manualHidden)
+        assertEquals(0.025f, fw.buttonXNorm, 0.0001f)
+        assertEquals(0.24f, fw.buttonYNorm, 0.0001f)
+        assertEquals(88, fw.buttonOpacity)
+        assertEquals(92, fw.menuOpacity)
+        assertEquals(50, fw.buttonSizeDp)
+        assertFalse(fw.compactMenu)
+    }
 }

@@ -29,6 +29,7 @@ import org.levimc.launcher.R
 import org.levimc.launcher.core.auth.MsftAccountStore
 import org.levimc.launcher.core.mods.inbuilt.manager.InbuiltModManager
 import org.levimc.launcher.core.mods.inbuilt.model.ModIds
+import java.lang.ref.WeakReference
 import java.text.SimpleDateFormat
 import java.util.ArrayDeque
 import java.util.Date
@@ -38,16 +39,23 @@ import java.util.Locale
  * Unified obsidian-violet dark-glass overlay engine & Flarial-style in-world HUD editor
  * rendered over MinecraftActivity via TYPE_APPLICATION_PANEL.
  *
- * Combines v2.0.0 modules (Clock HUD, Direction HUD compass, Player Info HUD, Screenshot Mode)
- * with v2.1.0 fixes:
- * - Explicit EditorState machine (IDLE <-> EDITING) with guaranteed synchronous view teardown.
- * - Single source of truth coordinated with InbuiltOverlayManager (no dual conflicting editors).
- * - Snapshots pre-edit layout for true Cancel revert, Undo/Redo stacks, per-element Reset, Reset All, Save, and Done.
- * - Scrollable element selector chips & toolbar controls so nothing clips on compact LAVA phones.
- * - All 9 core elements editable (watermark, FPS, CPS, session timer, RAM telemetry, clock, direction, player info, draggable crosshair + Center).
- * - Respects Master Floating Window, Manual Hide, Auto-Pause Visibility, and Show Edit Pill preferences.
+ * v2.1.1 updates:
+ * - Automatic top-center EDIT HUD pill completely removed at source level.
+ * - All decorative in-game ANGELIC branding overlays (watermark, circular logo, branding badge)
+ *   default to OFF and are controlled independently from Settings -> General -> In-Game Appearance.
+ * - Explicit EditorState machine (IDLE <-> EDITING) with synchronous teardown and zero stale views.
  */
 class AngelicInGameOverlays(private val activity: Activity) : SensorEventListener {
+
+    companion object {
+        @Volatile
+        private var activeInstance: WeakReference<AngelicInGameOverlays>? = null
+
+        @JvmStatic
+        fun notifyConfigChanged() {
+            activeInstance?.get()?.refreshBrandingFromConfig()
+        }
+    }
 
     private enum class EditorState { IDLE, EDITING }
 
@@ -55,7 +63,6 @@ class AngelicInGameOverlays(private val activity: Activity) : SensorEventListene
     private val sensorManager = activity.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
     private val handler = Handler(Looper.getMainLooper())
     private val liveViews = mutableListOf<View>()
-    private var editPillView: View? = null
     private var editorOverlayView: View? = null
     private var sessionStartMs = System.currentTimeMillis()
     private var running = false
@@ -74,7 +81,7 @@ class AngelicInGameOverlays(private val activity: Activity) : SensorEventListene
     private var layoutBeforeEdit: List<HudElementLayout> = emptyList()
     private val undoStack = ArrayDeque<List<HudElementLayout>>()
     private val redoStack = ArrayDeque<List<HudElementLayout>>()
-    private var selectedId: String = "angelic_watermark"
+    private var selectedId: String = "fps_display"
 
     private var crosshairStyle: String = "cross"
     private var crosshairSizeDp: Float = 12f
@@ -87,9 +94,10 @@ class AngelicInGameOverlays(private val activity: Activity) : SensorEventListene
     private var directionEnabled: Boolean = false
     private var playerInfoEnabled: Boolean = false
     private var screenshotMode: Boolean = false
-    private var watermarkAllowed: Boolean = true
-
-    private var lastPillAllowed: Boolean = false
+    private var showWatermark: Boolean = false
+    private var showLogoOverlay: Boolean = false
+    private var showBrandingBadge: Boolean = false
+    private var lastBrandingSig: Int = 0
 
     var onRequestEnterEditor: (() -> Unit)? = null
     var onRequestExitEditor: (() -> Unit)? = null
@@ -123,11 +131,10 @@ class AngelicInGameOverlays(private val activity: Activity) : SensorEventListene
 
         running = true
         state = EditorState.IDLE
-        lastPillAllowed = false
+        activeInstance = WeakReference(this)
         sessionStartMs = System.currentTimeMillis()
         reloadFromSnapshot()
         renderLiveOverlays()
-        // Edit HUD pill is NOT attached until updateFloatingVisibility confirms in-world gameplay
         syncCompassRegistration()
         updateDynamicTexts()
         handler.postDelayed(ticker, 1000L)
@@ -174,6 +181,20 @@ class AngelicInGameOverlays(private val activity: Activity) : SensorEventListene
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
 
+    fun refreshBrandingFromConfig() {
+        runOnMain {
+            if (!running || state == EditorState.EDITING || activity.isFinishing || activity.isDestroyed) return@runOnMain
+            val general = AngelicBridge.ensureInitialized(activity).config.general
+            val sig = (if (general.showWatermark) 1 else 0) or
+                (if (general.showLogoOverlay) 2 else 0) or
+                (if (general.showBrandingBadge) 4 else 0)
+            if (sig != lastBrandingSig) {
+                reloadFromSnapshot()
+                renderLiveOverlays()
+            }
+        }
+    }
+
     fun updateFloatingVisibility(
         masterEnabled: Boolean,
         manualHidden: Boolean,
@@ -183,28 +204,10 @@ class AngelicInGameOverlays(private val activity: Activity) : SensorEventListene
         showEditPill: Boolean,
         hideLauncherOverlays: Boolean
     ) {
-        // Edit HUD pill is ONLY allowed during active in-world Minecraft gameplay (never launcher, main menu, or world select)
-        val allowed = org.levimc.launcher.core.mods.inbuilt.overlay.FloatingOverlayPolicy.shouldShowEditHudPill(
-            running,
-            state == EditorState.EDITING,
-            screenshotMode,
-            inWorldGameplay,
-            masterEnabled,
-            hideLauncherOverlays,
-            showEditPill,
-            autoPause,
-            isPaused
-        )
-        if (allowed == lastPillAllowed && (editPillView != null) == allowed) return
-        lastPillAllowed = allowed
-        runOnMain {
-            if (allowed && state == EditorState.IDLE) {
-                if (editPillView == null) attachOrUpdateEditPill()
-                editPillView?.visibility = View.VISIBLE
-            } else {
-                removeViewSafe(editPillView)
-                editPillView = null
-            }
+        // v2.1.1: Automatic top-center Edit HUD pill is completely removed at source level.
+        // Only check if branding visibility toggles in GeneralConfig changed so toggles update live.
+        if (running && state == EditorState.IDLE) {
+            refreshBrandingFromConfig()
         }
     }
 
@@ -215,7 +218,6 @@ class AngelicInGameOverlays(private val activity: Activity) : SensorEventListene
                 showInteractiveEditor()
             } else {
                 renderLiveOverlays()
-                if (lastPillAllowed) attachOrUpdateEditPill()
             }
         }
     }
@@ -278,9 +280,19 @@ class AngelicInGameOverlays(private val activity: Activity) : SensorEventListene
                 id = "device_telemetry", label = "RAM",
                 x = 0.78f, y = 0.14f, colorHex = "#C4B5FD", bgColorHex = "#CC0C0818", enabled = telemetryEnabled
             )
+            "angelic_logo_overlay" -> HudElementLayout(
+                id = "angelic_logo_overlay", label = "Logo",
+                x = 0.03f, y = 0.11f, scale = 1.0f, opacity = 0.92f,
+                colorHex = "#E2D4FF", bgColorHex = "#00000000", enabled = showLogoOverlay
+            )
+            "angelic_branding_badge" -> HudElementLayout(
+                id = "angelic_branding_badge", label = "Badge",
+                x = 0.03f, y = 0.21f, scale = 1.0f, opacity = 0.92f,
+                colorHex = "#E2D4FF", bgColorHex = "#CC0C0818", enabled = showBrandingBadge
+            )
             else -> HudElementLayout(
                 id = "angelic_watermark", label = "Watermark",
-                x = 0.03f, y = 0.04f, colorHex = "#E2D4FF", bgColorHex = "#CC0C0818", enabled = watermarkAllowed
+                x = 0.03f, y = 0.04f, colorHex = "#E2D4FF", bgColorHex = "#CC0C0818", enabled = showWatermark
             )
         }
     }
@@ -290,7 +302,14 @@ class AngelicInGameOverlays(private val activity: Activity) : SensorEventListene
         val cfg = snapshot.config
         val modEnabled = snapshot.modules.associate { it.definition.id to it.state.enabled }
         val modSettings = snapshot.modules.associate { it.definition.id to it.state.settings }
-        watermarkAllowed = cfg.general.showWatermark && (modEnabled["angelic_watermark"] != false)
+        // Single source of truth for decorative in-game branding (all default OFF in v2.1.1)
+        showWatermark = cfg.general.showWatermark
+        showLogoOverlay = cfg.general.showLogoOverlay
+        showBrandingBadge = cfg.general.showBrandingBadge
+        lastBrandingSig = (if (showWatermark) 1 else 0) or
+            (if (showLogoOverlay) 2 else 0) or
+            (if (showBrandingBadge) 4 else 0)
+
         crosshairEnabled = modEnabled["custom_crosshair"] == true
         sessionEnabled = modEnabled["session_stats"] == true
         telemetryEnabled = modEnabled["device_telemetry"] == true
@@ -312,6 +331,12 @@ class AngelicInGameOverlays(private val activity: Activity) : SensorEventListene
             if (base.none { it.id == id }) {
                 base.add(defaultForId(id))
             }
+        }
+        if (showLogoOverlay && base.none { it.id == "angelic_logo_overlay" }) {
+            base.add(defaultForId("angelic_logo_overlay"))
+        }
+        if (showBrandingBadge && base.none { it.id == "angelic_branding_badge" }) {
+            base.add(defaultForId("angelic_branding_badge"))
         }
         currentLayouts = base
         if (currentLayouts.none { it.id == selectedId }) {
@@ -338,9 +363,19 @@ class AngelicInGameOverlays(private val activity: Activity) : SensorEventListene
         val (screenW, screenH) = screenSize()
         val byId = currentLayouts.associateBy { it.id }
 
-        val wmEl = byId["angelic_watermark"]
-        if (watermarkAllowed && (wmEl?.enabled != false)) {
-            addWatermark(wmEl ?: defaultForId("angelic_watermark"), screenW, screenH)
+        if (showWatermark) {
+            val wmEl = byId["angelic_watermark"] ?: defaultForId("angelic_watermark")
+            addWatermarkText(wmEl, screenW, screenH)
+        }
+
+        if (showLogoOverlay) {
+            val logoEl = byId["angelic_logo_overlay"] ?: defaultForId("angelic_logo_overlay")
+            addLogoOverlay(logoEl, screenW, screenH)
+        }
+
+        if (showBrandingBadge) {
+            val badgeEl = byId["angelic_branding_badge"] ?: defaultForId("angelic_branding_badge")
+            addBrandingBadge(badgeEl, screenW, screenH)
         }
 
         val chEl = byId["custom_crosshair"]
@@ -376,48 +411,6 @@ class AngelicInGameOverlays(private val activity: Activity) : SensorEventListene
         updateDynamicTexts()
     }
 
-    private fun attachOrUpdateEditPill() {
-        removeViewSafe(editPillView)
-        editPillView = null
-        if (!lastPillAllowed || state == EditorState.EDITING || screenshotMode || activity.isFinishing || activity.isDestroyed) return
-
-        val pill = TextView(activity).apply {
-            text = "✦ EDIT HUD"
-            textSize = 10f
-            alpha = 0.72f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            setTextColor(0xFFE2D4FF.toInt())
-            letterSpacing = 0.08f
-            setPadding(dp(11f), dp(5f), dp(11f), dp(5f))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(16f).toFloat()
-                setColor(0xCC0C0818.toInt())
-                setStroke(dp(1f), 0x999B5CFF.toInt())
-            }
-            setOnClickListener {
-                val cb = onRequestEnterEditor
-                if (cb != null) cb() else setEditMode(true)
-            }
-        }
-        val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_APPLICATION_PANEL,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            y = dp(8f)
-            token = activity.window.decorView.windowToken
-        }
-        try {
-            wm.addView(pill, params)
-            editPillView = pill
-        } catch (_: Throwable) {
-        }
-    }
-
     fun isEditing(): Boolean = state == EditorState.EDITING
 
     fun setEditMode(active: Boolean) {
@@ -444,8 +437,6 @@ class AngelicInGameOverlays(private val activity: Activity) : SensorEventListene
             undoStack.clear()
             redoStack.clear()
             clearLiveViews()
-            removeViewSafe(editPillView)
-            editPillView = null
             showInteractiveEditor()
         }
     }
@@ -463,7 +454,6 @@ class AngelicInGameOverlays(private val activity: Activity) : SensorEventListene
                 reloadFromSnapshot()
                 renderLiveOverlays()
                 syncCompassRegistration()
-                if (lastPillAllowed && !screenshotMode) attachOrUpdateEditPill()
             }
             if (notifyManager) {
                 onRequestExitEditor?.invoke()
@@ -501,7 +491,7 @@ class AngelicInGameOverlays(private val activity: Activity) : SensorEventListene
         }
         AngelicBridge.saveHudLayout(toSave, null)
         toSave.forEach { el ->
-            if (el.id in listOf("angelic_watermark", "custom_crosshair", "session_stats", "device_telemetry", "clock_hud", "direction_hud", "player_info")) {
+            if (el.id in listOf("custom_crosshair", "session_stats", "device_telemetry", "clock_hud", "direction_hud", "player_info")) {
                 AngelicBridge.toggleModule(el.id, el.enabled)
             }
         }
@@ -546,7 +536,12 @@ class AngelicInGameOverlays(private val activity: Activity) : SensorEventListene
         }
         root.addView(grid, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
 
-        val editableItems = currentLayouts.filter { it.id in editableIds }
+        val activeEditableIds = buildList {
+            addAll(editableIds)
+            if (showLogoOverlay) add("angelic_logo_overlay")
+            if (showBrandingBadge) add("angelic_branding_badge")
+        }
+        val editableItems = currentLayouts.filter { it.id in activeEditableIds }
         val nodeViews = mutableMapOf<String, View>()
 
         lateinit var refreshAll: () -> Unit
@@ -757,7 +752,9 @@ class AngelicInGameOverlays(private val activity: Activity) : SensorEventListene
 
         editableItems.forEach { el ->
             val preview = when (el.id) {
-                "angelic_watermark" -> buildWatermarkView(el)
+                "angelic_watermark" -> buildWatermarkTextView(el)
+                "angelic_logo_overlay" -> buildLogoOverlayView(el)
+                "angelic_branding_badge" -> buildBrandingBadgeView(el)
                 "custom_crosshair" -> CustomCrosshairView(
                     activity,
                     style = crosshairStyle,
@@ -777,6 +774,12 @@ class AngelicInGameOverlays(private val activity: Activity) : SensorEventListene
                 FrameLayout.LayoutParams(boxPx, boxPx).apply {
                     leftMargin = ((el.x * screenW) - boxPx / 2f).toInt().coerceIn(0, (screenW - boxPx).coerceAtLeast(0))
                     topMargin = ((el.y * screenH) - boxPx / 2f).toInt().coerceIn(0, (screenH - boxPx).coerceAtLeast(0))
+                }
+            } else if (el.id == "angelic_logo_overlay") {
+                val iconPx = dp(42f * el.scale)
+                FrameLayout.LayoutParams(iconPx, iconPx).apply {
+                    leftMargin = (el.x * screenW).toInt().coerceIn(0, (screenW - iconPx).coerceAtLeast(0))
+                    topMargin = (el.y * screenH).toInt().coerceIn(0, (screenH - iconPx).coerceAtLeast(0))
                 }
             } else {
                 FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT).apply {
@@ -910,6 +913,17 @@ class AngelicInGameOverlays(private val activity: Activity) : SensorEventListene
                         setColor(if (isSel) 0x269B5CFF else 0x00000000)
                         setStroke(strokeWidth, strokeColor)
                     }
+                } else if (v is ImageView) {
+                    val iconPx = dp(42f * el.scale)
+                    val p = v.layoutParams as FrameLayout.LayoutParams
+                    p.width = iconPx
+                    p.height = iconPx
+                    v.layoutParams = p
+                    v.background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(if (isSel) 0x269B5CFF else 0x00000000)
+                        setStroke(strokeWidth, strokeColor)
+                    }
                 } else {
                     v.background = GradientDrawable().apply {
                         cornerRadius = dp(10f).toFloat()
@@ -926,7 +940,7 @@ class AngelicInGameOverlays(private val activity: Activity) : SensorEventListene
                                 child.setTextColor(parseColorInt(el.colorHex, 0xFFE2D4FF.toInt()))
                                 child.setTextSize(TypedValue.COMPLEX_UNIT_SP, (el.textSizeSp * el.scale).coerceIn(9f, 26f))
                             } else if (child is ImageView) {
-                                child.layoutParams = LinearLayout.LayoutParams(dp(20f * el.scale), dp(16f * el.scale))
+                                child.layoutParams = LinearLayout.LayoutParams(dp(20f * el.scale), dp(20f * el.scale))
                             }
                         }
                     }
@@ -1031,11 +1045,14 @@ class AngelicInGameOverlays(private val activity: Activity) : SensorEventListene
         }
     }
 
-    private fun buildWatermarkView(el: HudElementLayout): LinearLayout {
-        val row = LinearLayout(activity).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+    private fun buildWatermarkTextView(el: HudElementLayout): TextView {
+        return TextView(activity).apply {
+            text = "ANGELIC"
             alpha = el.opacity.coerceIn(0.2f, 1f)
+            setTextColor(parseColorInt(el.colorHex, 0xFFE2D4FF.toInt()))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, (el.textSizeSp * el.scale).coerceIn(9f, 26f))
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            letterSpacing = 0.12f
             setPadding(dp(10f), dp(5f), dp(10f), dp(5f))
             background = GradientDrawable().apply {
                 cornerRadius = dp(12f).toFloat()
@@ -1043,15 +1060,37 @@ class AngelicInGameOverlays(private val activity: Activity) : SensorEventListene
                 setStroke(dp(1f), 0x889B5CFF.toInt())
             }
         }
+    }
+
+    private fun buildLogoOverlayView(el: HudElementLayout): ImageView {
+        return ImageView(activity).apply {
+            setImageResource(R.drawable.angelic_client_floating_icon)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            alpha = el.opacity.coerceIn(0.2f, 1f)
+        }
+    }
+
+    private fun buildBrandingBadgeView(el: HudElementLayout): LinearLayout {
+        val row = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            alpha = el.opacity.coerceIn(0.2f, 1f)
+            setPadding(dp(9f), dp(5f), dp(10f), dp(5f))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(14f).toFloat()
+                setColor(parseColorInt(el.bgColorHex, 0xCC0C0818.toInt()))
+                setStroke(dp(1f), 0x999B5CFF.toInt())
+            }
+        }
         val icon = ImageView(activity).apply {
-            setImageResource(R.drawable.angelic_emblem)
+            setImageResource(R.drawable.angelic_client_floating_icon)
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
-        row.addView(icon, LinearLayout.LayoutParams(dp(20f * el.scale), dp(16f * el.scale)))
+        row.addView(icon, LinearLayout.LayoutParams(dp(20f * el.scale), dp(20f * el.scale)))
         val label = TextView(activity).apply {
-            text = "  ANGELIC"
+            text = "  ANGELIC CLIENT"
             setTextColor(parseColorInt(el.colorHex, 0xFFE2D4FF.toInt()))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, (el.textSizeSp * el.scale).coerceIn(9f, 26f))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, (el.textSizeSp * el.scale).coerceIn(9f, 24f))
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             letterSpacing = 0.08f
         }
@@ -1075,8 +1114,35 @@ class AngelicInGameOverlays(private val activity: Activity) : SensorEventListene
         }
     }
 
-    private fun addWatermark(el: HudElementLayout, screenW: Int, screenH: Int) {
-        addPanel(buildWatermarkView(el), (el.x * screenW).toInt(), (el.y * screenH).toInt(), Gravity.TOP or Gravity.START)
+    private fun addWatermarkText(el: HudElementLayout, screenW: Int, screenH: Int) {
+        addPanel(buildWatermarkTextView(el), (el.x * screenW).toInt(), (el.y * screenH).toInt(), Gravity.TOP or Gravity.START)
+    }
+
+    private fun addLogoOverlay(el: HudElementLayout, screenW: Int, screenH: Int) {
+        val iconPx = dp(42f * el.scale)
+        val params = WindowManager.LayoutParams(
+            iconPx, iconPx,
+            WindowManager.LayoutParams.TYPE_APPLICATION_PANEL,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = (el.x * screenW).toInt().coerceIn(0, (screenW - iconPx).coerceAtLeast(0))
+            y = (el.y * screenH).toInt().coerceIn(0, (screenH - iconPx).coerceAtLeast(0))
+            token = activity.window.decorView.windowToken
+        }
+        val view = buildLogoOverlayView(el)
+        try {
+            wm.addView(view, params)
+            liveViews.add(view)
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun addBrandingBadge(el: HudElementLayout, screenW: Int, screenH: Int) {
+        addPanel(buildBrandingBadgeView(el), (el.x * screenW).toInt(), (el.y * screenH).toInt(), Gravity.TOP or Gravity.START)
     }
 
     private fun addTextPill(el: HudElementLayout, initial: String, screenW: Int, screenH: Int): TextView {
@@ -1157,14 +1223,14 @@ class AngelicInGameOverlays(private val activity: Activity) : SensorEventListene
         running = false
         state = EditorState.IDLE
         exitingEditor = false
-        lastPillAllowed = false
+        if (activeInstance?.get() === this) {
+            activeInstance = null
+        }
         unregisterCompass()
         undoStack.clear()
         redoStack.clear()
         handler.removeCallbacksAndMessages(null)
         clearLiveViews()
-        removeViewSafe(editPillView)
-        editPillView = null
         removeViewSafe(editorOverlayView)
         editorOverlayView = null
     }

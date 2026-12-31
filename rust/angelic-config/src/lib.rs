@@ -63,11 +63,19 @@ impl Default for StartupBehavior {
     }
 }
 
+fn serde_default_false() -> bool {
+    false
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct GeneralConfig {
     pub client_enabled: bool,
     pub show_watermark: bool,
+    pub show_logo_overlay: bool,
+    pub show_branding_badge: bool,
+    #[serde(default = "serde_default_false")]
+    pub branding_migrated_v211: bool,
     pub notification_toasts: bool,
     pub start_on_minecraft: bool,
     pub language: String,
@@ -79,7 +87,10 @@ impl Default for GeneralConfig {
     fn default() -> Self {
         Self {
             client_enabled: true,
-            show_watermark: true,
+            show_watermark: false,
+            show_logo_overlay: false,
+            show_branding_badge: false,
+            branding_migrated_v211: true,
             notification_toasts: true,
             start_on_minecraft: true,
             language: "en".to_string(),
@@ -164,7 +175,7 @@ impl Default for FloatingWindowConfig {
             master_enabled: true,
             auto_pause_visibility: false,
             manual_hidden: false,
-            show_edit_hud_pill: true,
+            show_edit_hud_pill: false,
             button_x_norm: 0.025,
             button_y_norm: 0.24,
             button_opacity: 88,
@@ -274,7 +285,7 @@ pub fn default_hud_layout() -> Vec<HudElementLayout> {
         HudElementLayout {
             id: "angelic_watermark".into(),
             label: "ANGELIC Watermark".into(),
-            enabled: true,
+            enabled: false,
             x: 0.03,
             y: 0.04,
             scale: 1.0,
@@ -509,6 +520,21 @@ impl AngelicConfig {
         }
     }
 
+    /// One-time v2.1.1 migration: disables automatic Edit HUD pill and all in-game
+    /// ANGELIC branding overlays on configs created before `branding_migrated_v211` existed,
+    /// without resetting HUD layouts, profiles, modules, or unrelated preferences.
+    pub fn apply_v211_migration_if_needed(&mut self) -> bool {
+        if self.general.branding_migrated_v211 {
+            return false;
+        }
+        self.general.show_watermark = false;
+        self.general.show_logo_overlay = false;
+        self.general.show_branding_badge = false;
+        self.floating_window.show_edit_hud_pill = false;
+        self.general.branding_migrated_v211 = true;
+        true
+    }
+
     pub fn load_or_recover(path: &Path) -> (Self, Option<String>) {
         if !path.exists() {
             return (Self::default(), None);
@@ -517,6 +543,9 @@ impl AngelicConfig {
             Ok(raw) => match serde_json::from_str::<Self>(&raw) {
                 Ok(mut cfg) => {
                     cfg.validate_and_clamp();
+                    if cfg.apply_v211_migration_if_needed() {
+                        let _ = cfg.save_atomic(path);
+                    }
                     (cfg, None)
                 }
                 Err(err) => {
@@ -525,6 +554,9 @@ impl AngelicConfig {
                         if let Ok(bak_raw) = fs::read_to_string(&backup) {
                             if let Ok(mut cfg) = serde_json::from_str::<Self>(&bak_raw) {
                                 cfg.validate_and_clamp();
+                                if cfg.apply_v211_migration_if_needed() {
+                                    let _ = cfg.save_atomic(path);
+                                }
                                 return (
                                     cfg,
                                     Some(format!(
@@ -623,6 +655,90 @@ mod tests {
         assert!(cfg.floating_window.master_enabled);
         assert!(!cfg.floating_window.manual_hidden);
         assert!(!cfg.performance.low_performance_mode);
+        assert!(!cfg.general.branding_migrated_v211);
+    }
+
+    #[test]
+    fn defaults_disable_all_branding_overlays_and_edit_pill() {
+        let cfg = AngelicConfig::default();
+        assert!(!cfg.general.show_watermark);
+        assert!(!cfg.general.show_logo_overlay);
+        assert!(!cfg.general.show_branding_badge);
+        assert!(cfg.general.branding_migrated_v211);
+        assert!(!cfg.floating_window.show_edit_hud_pill);
+        let wm = cfg.hud_layout.iter().find(|e| e.id == "angelic_watermark").unwrap();
+        assert!(!wm.enabled);
+    }
+
+    #[test]
+    fn migrates_v211_branding_defaults_once_preserving_user_data() {
+        let path = temp_path("v211_migrate");
+        let legacy = r##"{
+          "schema_version": 1,
+          "active_profile_id": "pvp",
+          "general": {
+            "client_enabled": true,
+            "show_watermark": true,
+            "language": "fr"
+          },
+          "floating_window": {
+            "master_enabled": true,
+            "auto_pause_visibility": true,
+            "manual_hidden": false,
+            "show_edit_hud_pill": true,
+            "button_opacity": 77
+          },
+          "hud_layout": [
+            {
+              "id": "fps_display",
+              "label": "FPS Counter",
+              "enabled": true,
+              "x": 0.42,
+              "y": 0.18,
+              "scale": 1.3,
+              "opacity": 0.85,
+              "text_size_sp": 13.0,
+              "color_hex": "#FFFFFF",
+              "bg_color_hex": "#0F1426",
+              "locked": false
+            }
+          ]
+        }"##;
+        fs::write(&path, legacy).unwrap();
+
+        // First load migrates once and persists flag
+        let (migrated, warn) = AngelicConfig::load_or_recover(&path);
+        assert!(warn.is_none());
+        assert!(!migrated.general.show_watermark);
+        assert!(!migrated.general.show_logo_overlay);
+        assert!(!migrated.general.show_branding_badge);
+        assert!(!migrated.floating_window.show_edit_hud_pill);
+        assert!(migrated.general.branding_migrated_v211);
+        // Unrelated user settings & HUD layout preserved
+        assert_eq!(migrated.active_profile_id, "pvp");
+        assert_eq!(migrated.general.language, "fr");
+        assert!(migrated.floating_window.master_enabled);
+        assert!(migrated.floating_window.auto_pause_visibility);
+        assert_eq!(migrated.floating_window.button_opacity, 77);
+        assert_eq!(migrated.hud_layout.len(), 1);
+        assert!((migrated.hud_layout[0].x - 0.42).abs() < f32::EPSILON);
+
+        // User manually enables logo overlay & watermark after migration
+        let mut custom = migrated.clone();
+        custom.general.show_logo_overlay = true;
+        custom.general.show_watermark = true;
+        custom.save_atomic(&path).unwrap();
+
+        // Subsequent loads respect manual choices
+        let (reloaded, warn2) = AngelicConfig::load_or_recover(&path);
+        assert!(warn2.is_none());
+        assert!(reloaded.general.show_logo_overlay);
+        assert!(reloaded.general.show_watermark);
+        assert!(!reloaded.general.show_branding_badge);
+        assert!(reloaded.general.branding_migrated_v211);
+
+        let _ = fs::remove_file(&path);
+        let _ = fs::remove_file(path.with_extension("json.bak"));
     }
 
     #[test]

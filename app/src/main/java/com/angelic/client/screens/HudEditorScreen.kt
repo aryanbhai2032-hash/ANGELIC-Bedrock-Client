@@ -100,7 +100,7 @@ fun HudEditorScreen(
                             lineHeight = 16.sp
                         )
                         StepLine("1", "Launch Minecraft and enter a world.")
-                        StepLine("2", "Tap the ANGELIC floating button → Edit HUD (or the EDIT HUD pill).")
+                        StepLine("2", "Tap the ANGELIC floating button → Edit HUD.")
                         StepLine("3", "Select any element, drag/resize/adjust opacity, then tap Save or Done.")
                         Spacer(Modifier.height(2.dp))
                         GlowingLaunchButton(

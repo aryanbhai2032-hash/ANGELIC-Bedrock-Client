@@ -127,6 +127,7 @@ object AngelicSync {
                 }
             }
         }
+        com.angelic.client.overlay.AngelicInGameOverlays.notifyConfigChanged()
     }
 
     @JvmStatic

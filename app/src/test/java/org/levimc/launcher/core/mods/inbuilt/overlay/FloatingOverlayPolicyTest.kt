@@ -7,27 +7,33 @@ import org.junit.Test
 class FloatingOverlayPolicyTest {
 
     @Test
-    fun editHudPillNeverAppearsOutsideActiveGameplay() {
+    fun editHudPillIsAlwaysDisabledInV211() {
         // (running, editingHud, screenshotMode, inWorldGameplay, masterEnabled, hideLauncherOverlays, showEditPill, autoPauseOnly, isPaused)
-        // Launcher / Minecraft main menu / world selection / loading screen (inWorldGameplay = false)
+        // Minecraft closed (running = false)
+        assertFalse(
+            FloatingOverlayPolicy.shouldShowEditHudPill(
+                false, false, false, false, true, false, true, false, false
+            )
+        )
+        // Launcher / Minecraft main menu / world selection / loading screen
         assertFalse(
             FloatingOverlayPolicy.shouldShowEditHudPill(
                 true, false, false, false, true, false, true, false, false
             )
         )
-        // Paused screen also hides the floating Edit HUD pill
+        // Paused screen
         assertFalse(
             FloatingOverlayPolicy.shouldShowEditHudPill(
                 true, false, false, false, true, false, true, true, true
             )
         )
-        // Active world gameplay allows it only when master + showEditPill are enabled
-        assertTrue(
+        // Active world gameplay — still never injected automatically
+        assertFalse(
             FloatingOverlayPolicy.shouldShowEditHudPill(
                 true, false, false, true, true, false, true, false, false
             )
         )
-        // Turning master off or showEditPill off hides it even in-world
+        // Master off or pill pref off
         assertFalse(
             FloatingOverlayPolicy.shouldShowEditHudPill(
                 true, false, false, true, false, false, true, false, false

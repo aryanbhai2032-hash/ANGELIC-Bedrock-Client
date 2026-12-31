@@ -33,6 +33,11 @@ public final class FloatingOverlayPolicy {
         return manualHidden || !showAccessIcon;
     }
 
+    /**
+     * v2.1.1: The automatic top-center Edit HUD pill is completely removed so no unwanted
+     * editing button is ever injected onto gameplay, menu, or pause screens.
+     * The HUD Editor is opened only explicitly through the ANGELIC interface.
+     */
     public static boolean shouldShowEditHudPill(
             boolean running,
             boolean editingHud,
@@ -44,14 +49,7 @@ public final class FloatingOverlayPolicy {
             boolean autoPauseOnly,
             boolean isPaused
     ) {
-        return running
-                && !editingHud
-                && !screenshotMode
-                && inWorldGameplay
-                && masterEnabled
-                && !hideLauncherOverlays
-                && showEditPill
-                && (!autoPauseOnly || isPaused);
+        return false;
     }
 
     public static boolean canOpenHudEditor(
