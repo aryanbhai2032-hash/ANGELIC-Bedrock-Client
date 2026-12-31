@@ -673,6 +673,12 @@ public class ModMenuOverlay {
     }
 
     private void openUnifiedHudEditor() {
+        boolean inWorld = org.levimc.launcher.preloader.PreloaderInput.isHudScreenOpen()
+                || org.levimc.launcher.preloader.PreloaderInput.isPauseMenuOpen();
+        if (!inWorld) {
+            android.widget.Toast.makeText(activity, "Enter a Minecraft world to edit HUD", android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
         saveVisibleScrollPosition();
         activeSection = MenuSection.MODULES;
         hidingToOpenHudEditor = true;
@@ -747,6 +753,10 @@ public class ModMenuOverlay {
         updateNavigationItem(navModules, compactNavModules, true);
         updateNavigationItem(navSettings, compactNavSettings, false);
         updateNavigationItem(navHudEditor, compactNavHudEditor, false);
+        boolean inWorld = org.levimc.launcher.preloader.PreloaderInput.isHudScreenOpen()
+                || org.levimc.launcher.preloader.PreloaderInput.isPauseMenuOpen();
+        if (navHudEditor != null) navHudEditor.setAlpha(inWorld ? 1f : 0.45f);
+        if (compactNavHudEditor != null) compactNavHudEditor.setAlpha(inWorld ? 1f : 0.45f);
         
         if (modulesContainer.getVisibility() != View.VISIBLE) {
             modulesContainer.setVisibility(View.VISIBLE);

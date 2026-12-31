@@ -1,9 +1,16 @@
 package org.levimc.launcher.core.mods.inbuilt.overlay;
 
 import android.app.Activity;
+import android.graphics.Insets;
+import android.graphics.Rect;
+import android.os.Build;
 import android.util.DisplayMetrics;
+import android.view.DisplayCutout;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.view.WindowManager;
+import android.view.WindowMetrics;
 
 final class OverlayBounds {
     static final class Position {
@@ -26,56 +33,102 @@ final class OverlayBounds {
     static Position clampPosition(Activity activity, int x, int y, int width, int height) {
         int parentWidth = resolveParentWidth(activity);
         int parentHeight = resolveParentHeight(activity);
+        Rect safe = resolveSafeInsets(activity);
         int safeWidth = Math.max(1, width);
         int safeHeight = Math.max(1, height);
-        int maxX = Math.max(0, parentWidth - safeWidth);
-        int maxY = Math.max(0, parentHeight - safeHeight);
-        return new Position(clamp(x, 0, maxX), clamp(y, 0, maxY));
+        int minX = Math.max(0, safe.left);
+        int minY = Math.max(0, safe.top);
+        int maxX = Math.max(minX, parentWidth - safe.right - safeWidth);
+        int maxY = Math.max(minY, parentHeight - safe.bottom - safeHeight);
+        return new Position(clamp(x, minX, maxX), clamp(y, minY, maxY));
+    }
+
+    static Rect resolveSafeInsets(Activity activity) {
+        Rect out = new Rect(0, 0, 0, 0);
+        if (activity == null) return out;
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                WindowManager wm = activity.getWindowManager();
+                if (wm != null) {
+                    WindowMetrics metrics = wm.getCurrentWindowMetrics();
+                    Insets insets = metrics.getWindowInsets().getInsetsIgnoringVisibility(
+                            WindowInsets.Type.displayCutout() | WindowInsets.Type.systemBars());
+                    out.set(insets.left, insets.top, insets.right, insets.bottom);
+                    return out;
+                }
+            }
+            if (activity.getWindow() != null && activity.getWindow().getDecorView() != null) {
+                WindowInsets insets = activity.getWindow().getDecorView().getRootWindowInsets();
+                if (insets != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    DisplayCutout cutout = insets.getDisplayCutout();
+                    if (cutout != null) {
+                        out.set(cutout.getSafeInsetLeft(), cutout.getSafeInsetTop(),
+                                cutout.getSafeInsetRight(), cutout.getSafeInsetBottom());
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return out;
+    }
+
+    static int resolveParentWidth(Activity activity) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && activity != null) {
+            try {
+                WindowManager wm = activity.getWindowManager();
+                if (wm != null) {
+                    return Math.max(1, wm.getCurrentWindowMetrics().getBounds().width());
+                }
+            } catch (Throwable ignored) {}
+        }
+        View view = resolveContentView(activity);
+        if (view != null && view.getWidth() > 0) {
+            return view.getWidth();
+        }
+        DisplayMetrics metrics = activity.getResources().getDisplayMetrics();
+        return Math.max(1, metrics.widthPixels);
+    }
+
+    static int resolveParentHeight(Activity activity) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && activity != null) {
+            try {
+                WindowManager wm = activity.getWindowManager();
+                if (wm != null) {
+                    return Math.max(1, wm.getCurrentWindowMetrics().getBounds().height());
+                }
+            } catch (Throwable ignored) {}
+        }
+        View view = resolveContentView(activity);
+        if (view != null && view.getHeight() > 0) {
+            return view.getHeight();
+        }
+        DisplayMetrics metrics = activity.getResources().getDisplayMetrics();
+        return Math.max(1, metrics.heightPixels);
     }
 
     private static int resolveViewWidth(View view) {
-        if (view == null) {
-            return 1;
-        }
+        if (view == null) return 1;
         ViewGroup.LayoutParams params = view.getLayoutParams();
-        if (params != null && params.width > 0) {
-            return params.width;
-        }
+        if (params != null && params.width > 0) return params.width;
         if (params != null && params.width == ViewGroup.LayoutParams.WRAP_CONTENT) {
             measureWrapContent(view);
-            if (view.getMeasuredWidth() > 0) {
-                return view.getMeasuredWidth();
-            }
+            if (view.getMeasuredWidth() > 0) return view.getMeasuredWidth();
         }
-        if (view.getWidth() > 0) {
-            return view.getWidth();
-        }
-        if (view.getMeasuredWidth() <= 0) {
-            measureWrapContent(view);
-        }
+        if (view.getWidth() > 0) return view.getWidth();
+        if (view.getMeasuredWidth() <= 0) measureWrapContent(view);
         return Math.max(1, view.getMeasuredWidth());
     }
 
     private static int resolveViewHeight(View view) {
-        if (view == null) {
-            return 1;
-        }
+        if (view == null) return 1;
         ViewGroup.LayoutParams params = view.getLayoutParams();
-        if (params != null && params.height > 0) {
-            return params.height;
-        }
+        if (params != null && params.height > 0) return params.height;
         if (params != null && params.height == ViewGroup.LayoutParams.WRAP_CONTENT) {
             measureWrapContent(view);
-            if (view.getMeasuredHeight() > 0) {
-                return view.getMeasuredHeight();
-            }
+            if (view.getMeasuredHeight() > 0) return view.getMeasuredHeight();
         }
-        if (view.getHeight() > 0) {
-            return view.getHeight();
-        }
-        if (view.getMeasuredHeight() <= 0) {
-            measureWrapContent(view);
-        }
+        if (view.getHeight() > 0) return view.getHeight();
+        if (view.getMeasuredHeight() <= 0) measureWrapContent(view);
         return Math.max(1, view.getMeasuredHeight());
     }
 
@@ -86,40 +139,14 @@ final class OverlayBounds {
         );
     }
 
-    private static int resolveParentWidth(Activity activity) {
-        View view = resolveContentView(activity);
-        if (view != null && view.getWidth() > 0) {
-            return view.getWidth();
-        }
-        DisplayMetrics metrics = activity.getResources().getDisplayMetrics();
-        return Math.max(1, metrics.widthPixels);
-    }
-
-    private static int resolveParentHeight(Activity activity) {
-        View view = resolveContentView(activity);
-        if (view != null && view.getHeight() > 0) {
-            return view.getHeight();
-        }
-        DisplayMetrics metrics = activity.getResources().getDisplayMetrics();
-        return Math.max(1, metrics.heightPixels);
-    }
-
     private static View resolveContentView(Activity activity) {
-        if (activity == null) {
-            return null;
-        }
+        if (activity == null) return null;
         View content = activity.findViewById(android.R.id.content);
-        if (content != null) {
-            return content;
-        }
+        if (content != null) return content;
         return activity.getWindow() == null ? null : activity.getWindow().getDecorView();
     }
 
     private static int clamp(int value, int min, int max) {
-        return Math.max(min, Math.min(max, value));
-    }
-
-    private static float clamp(float value, float min, float max) {
         return Math.max(min, Math.min(max, value));
     }
 }
