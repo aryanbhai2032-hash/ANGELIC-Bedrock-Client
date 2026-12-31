@@ -8,8 +8,8 @@
 | CPU ABI | `arm64-v8a` | `arm64-v8a` | Matches bundled `libgxcore.so`, `libinbuiltmods.so`, `libPlayFabMultiplayer.so`, `libdiscord_partner_sdk.so`, `libangelic_core.so` |
 | Page Size | 4 KB / 16 KB | 16 KB ready | Both CMake and Rust link with `-Wl,-z,max-page-size=16384` |
 | Package ID | `org.levimc.launcher` | — | Required by prebuilt `libgxcore.so` `JNI_OnLoad` (`FNV1a-64` package check); uninstall LeviLauncher before installing `ANGELIC_V1.apk` |
-| RAM | 2 GB | 4 GB+ | Use Performance Mode → Lightweight on low-RAM phones |
-| Orientation | Landscape (`sensorLandscape`) | Landscape phone / tablet | ANGELIC splash, launcher, emergency crash screen, and Minecraft run in landscape |
+| RAM | 2 GB | 4 GB+ | Use Settings → Performance → Low Performance Mode on low-RAM phones |
+| Display / Orientation | Compact landscape (`~640×360 dp`+) & adaptive portrait | Landscape phone / tablet | Responsive rail & scrollable panels designed for LAVA phones and larger displays; rotation recalculates floating button & HUD bounds |
 
 ## Minecraft: Bedrock Edition / Pocket Edition
 
@@ -22,7 +22,8 @@
 
 ## Feature Compatibility
 
-- **Pure Android overlays & launcher tools** (Watermark, Crosshair, Session Timer, RAM Telemetry, Profiles, In-World HUD Editor, Content/World Manager, Crash Logger): Compatible across all supported Android & Minecraft versions.
+- **Pure Android overlays & launcher tools** (Watermark, Crosshair, Session Timer, RAM Telemetry, Profiles, Unified In-World HUD Editor, Content/World Manager, Crash Logger, Floating Window Visibility): Compatible across all supported Android & Minecraft versions.
+- **Auto-Pause Floating Window Detection:** Reads native `PreloaderInput.isPauseMenuOpen()` / `isShowingMenu()` / `isHudScreenOpen()` directly — no arbitrary timers. If a future Bedrock update shifts those hook signatures, switch Auto-Pause OFF and use Manual Hide/Show.
 - **Prebuilt native hooks** (`Zoom`, `Snaplook`, `FpsDisplay`, `FpsUnlocker`, `AutoSprint`, `Gyro`, `HotbarSlot`): Version-sensitive; graceful fallback if a hook fails to resolve.
 - **External `.so` mods**: Loaded via `preloader` (`LiteLDev/preloader-android`) when compatible with the selected Minecraft version.
 - **Optional Integrations**: Discord Rich Presence requires `app/libs/discord_partner_sdk.aar`; Firebase requires `app/google-services.json`. Play Games SDK initializes safely via `PlayGamesInitializer` before `libminecraftpe.so` runs.

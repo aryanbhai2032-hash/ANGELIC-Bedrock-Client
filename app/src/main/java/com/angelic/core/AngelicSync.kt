@@ -73,14 +73,22 @@ object AngelicSync {
             fs.isLauncherManagedMcLoginEnabled = cfg.account.launcherManagedMcLogin
         }
 
-        // 2. InbuiltModManager
+        // 2. InbuiltModManager & Floating Window visibility prefs
         val imm = InbuiltModManager.getInstance(app)
         val masterOn = cfg.general.clientEnabled
+        val fw = cfg.floatingWindow
         imm.setNotificationsEnabled(cfg.general.notificationToasts)
-        imm.setPauseMenuOnly(cfg.game.pauseMenuOnlyModMenu)
+        imm.setFloatingMasterEnabled(masterOn && fw.masterEnabled)
+        imm.setFloatingManualHidden(fw.manualHidden)
+        imm.setFloatingAutoPauseVisibility(fw.autoPauseVisibility || cfg.game.pauseMenuOnlyModMenu)
+        imm.setPauseMenuOnly(fw.autoPauseVisibility || cfg.game.pauseMenuOnlyModMenu)
+        imm.setFloatingShowEditHudPill(fw.showEditHudPill)
+        imm.setFloatingButtonNormalizedPos(fw.buttonXNorm, fw.buttonYNorm)
+        imm.setFloatingButtonSizeDp(fw.buttonSizeDp)
         imm.setLauncherHudHideEnabled(cfg.game.hideLauncherHudInMenus)
-        imm.setModMenuOpacity(cfg.game.modMenuOpacity)
-        imm.setModMenuButtonOpacity(cfg.game.modMenuButtonOpacity)
+        imm.setModMenuOpacity(fw.menuOpacity)
+        imm.setModMenuButtonOpacity(fw.buttonOpacity)
+        imm.setModMenuCompact(fw.compactMenu)
 
         for (mod in snapshot.modules) {
             val nativeId = DIRECT_INBUILT_MAP[mod.definition.id] ?: continue
@@ -104,6 +112,36 @@ object AngelicSync {
                 }
             }
         }
+    }
+
+    @JvmStatic
+    fun persistFloatingFromManager(context: Context) {
+        val app = context.applicationContext ?: context
+        if (!AngelicBridge.isAvailable()) return
+        val imm = InbuiltModManager.getInstance(app)
+        val snapshot = AngelicBridge.getSnapshot() ?: return
+        val updatedFw = snapshot.config.floatingWindow.copy(
+            masterEnabled = imm.isFloatingMasterEnabled,
+            autoPauseVisibility = imm.isFloatingAutoPauseVisibility,
+            manualHidden = imm.isFloatingManualHidden,
+            showEditHudPill = imm.isFloatingShowEditHudPill,
+            buttonXNorm = imm.floatingButtonXNorm,
+            buttonYNorm = imm.floatingButtonYNorm,
+            buttonSizeDp = imm.floatingButtonSizeDp,
+            buttonOpacity = imm.modMenuButtonOpacity,
+            menuOpacity = imm.modMenuOpacity,
+            compactMenu = imm.isModMenuCompact
+        )
+        val updatedCfg = snapshot.config.copy(
+            floatingWindow = updatedFw,
+            game = snapshot.config.game.copy(pauseMenuOnlyModMenu = imm.isFloatingAutoPauseVisibility)
+        )
+        Thread {
+            try {
+                AngelicBridge.saveConfig(updatedCfg)
+            } catch (_: Throwable) {
+            }
+        }.start()
     }
 
     fun readDeviceAndGameStatus(context: Context): DeviceAndGameStatus {

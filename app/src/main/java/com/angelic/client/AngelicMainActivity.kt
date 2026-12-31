@@ -4,29 +4,28 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.core.view.WindowCompat
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
-import androidx.compose.material3.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -37,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import com.angelic.client.screens.*
 import com.angelic.client.theme.*
 import com.angelic.core.*
@@ -54,8 +54,9 @@ private data class NavItem(val id: String, val label: String, val icon: ImageVec
 private val NAV_ITEMS = listOf(
     NavItem("home", "Home", Icons.Rounded.Home),
     NavItem("modules", "Modules", Icons.Rounded.ViewInAr),
-    NavItem("hud", "HUD Editor", Icons.Rounded.GpsFixed),
+    NavItem("hud", "HUD Editor", Icons.Rounded.SettingsOverscan),
     NavItem("profiles", "Profiles", Icons.Rounded.Layers),
+    NavItem("tools", "Tools", Icons.Rounded.Handyman),
     NavItem("settings", "Settings", Icons.Rounded.Settings),
     NavItem("about", "About", Icons.Rounded.Info)
 )
@@ -83,7 +84,6 @@ class AngelicMainActivity : ComponentActivity() {
             PermissionsHandler.getInstance().setActivity(this, permissionLauncher)
             minecraftLauncher = MinecraftLauncher(this)
 
-            AngelicCrashLogger.breadcrumb("AngelicMainActivity: AngelicBridge.ensureInitialized")
             val initial = AngelicBridge.ensureInitialized(applicationContext)
             try {
                 AngelicSync.syncSnapshotToLauncher(applicationContext, initial)
@@ -93,7 +93,6 @@ class AngelicMainActivity : ComponentActivity() {
             snapshotState.value = initial
             deviceState.value = AngelicSync.readDeviceAndGameStatus(this)
 
-            AngelicCrashLogger.breadcrumb("AngelicMainActivity: setContent")
             setContent {
                 val snap by snapshotState
                 val dev = deviceState.value ?: AngelicSync.readDeviceAndGameStatus(this)
@@ -110,7 +109,8 @@ class AngelicMainActivity : ComponentActivity() {
                     themeConfig = snap.config.theme,
                     animationsEnabled = snap.config.performance.uiAnimationsEnabled,
                     particlesEnabled = snap.config.performance.backgroundParticles,
-                    maxParticles = snap.config.performance.maxParticleCount
+                    maxParticles = snap.config.performance.maxParticleCount,
+                    lowPerformanceMode = snap.config.performance.lowPerformanceMode
                 ) {
                     AngelicShell(
                         snapshot = snap,
@@ -139,10 +139,7 @@ class AngelicMainActivity : ComponentActivity() {
                         onResetAll = { applyDispatch(AngelicBridge.resetAll()) },
                         onExportDiagnosticLog = {
                             val saved = AngelicCrashLogger.exportDiagnosticLogNow(applicationContext)
-                            showToast(
-                                if (saved != null) "Log saved: $saved"
-                                else "Failed to write diagnostic log"
-                            )
+                            showToast(if (saved != null) "Log saved: $saved" else "Failed to write diagnostic log")
                         },
                         onOpenInstances = { startActivity(Intent(this, InstancesActivity::class.java)) },
                         onOpenContent = { startActivity(Intent(this, ContentManagementActivity::class.java)) },
@@ -150,7 +147,6 @@ class AngelicMainActivity : ComponentActivity() {
                         onOpenPackages = { startActivity(Intent(this, org.levimc.launcher.ui.packages.PackagesActivity::class.java)) },
                         onOpenModsManager = { startActivity(Intent(this, ModsFullscreenActivity::class.java)) },
                         onOpenClassicSettings = { startActivity(Intent(this, SettingsActivity::class.java)) },
-                        onOpenClassicLauncher = { startActivity(Intent(this, MainActivity::class.java)) },
                         onCheckUpdates = {
                             GithubReleaseUpdater(
                                 this,
@@ -277,63 +273,48 @@ private fun AngelicShell(
     onOpenPackages: () -> Unit,
     onOpenModsManager: () -> Unit,
     onOpenClassicSettings: () -> Unit,
-    onOpenClassicLauncher: () -> Unit,
     onCheckUpdates: () -> Unit
 ) {
     val p = LocalAngelicPalette.current
     var currentTab by remember { mutableStateOf("home") }
-    val blurBg = snapshot.config.performance.backgroundBlur && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    var settingsCategory by remember { mutableStateOf("general") }
 
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(p.bgDeep)
-    ) {
-        val isWide = maxWidth >= 600.dp
+    // Persistent composited backdrop (RenderEffect blur, violet bloom, particles) stays mounted
+    // OUTSIDE screen transitions so switching tabs, dialogs, or pressing Back never resets blur!
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        AngelicPersistentBackdrop()
 
-        // Wallpaper matching ANGELIC_UI.png
-        Image(
-            painter = painterResource(R.drawable.angelic_bg),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxSize()
-                .then(if (blurBg) Modifier.blur(4.dp) else Modifier)
-                .alpha(if (p.isDark) 0.90f else 0.22f)
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    if (p.isDark) {
-                        Brush.verticalGradient(listOf(Color(0x66060916), Color(0x8804060E), Color(0xAA050712)))
-                    } else {
-                        Brush.verticalGradient(listOf(Color(0xCCF2F4FC), Color(0xDDE8EBF7)))
-                    }
-                )
-        )
-
-        FeatherParticleField(
-            count = p.maxParticles,
-            enabled = p.particlesEnabled,
-            tint = if (p.isDark) Color(0xFFE9E3FF) else p.accent
-        )
+        val isWide = maxWidth >= 560.dp
+        val railWidth = when {
+            maxWidth >= 960.dp -> 198.dp
+            maxWidth >= 760.dp -> 178.dp
+            else -> 150.dp
+        }
 
         if (isWide) {
             Row(
                 modifier = Modifier
                     .fillMaxSize()
                     .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(14.dp),
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Left Glass Navigation Rail matching ANGELIC_UI.png
-                GlassPanel(
-                    cornerRadius = 24.dp,
-                    padding = PaddingValues(12.dp),
+                // Left Glass Sidebar matching v2.1.0 reference image
+                Box(
                     modifier = Modifier
-                        .width(190.dp)
+                        .width(railWidth)
                         .fillMaxHeight()
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    p.bgCharcoal.copy(alpha = (p.glassPanel.alpha + 0.10f).coerceAtMost(0.92f)),
+                                    p.bgDeep.copy(alpha = (p.glassPanel.alpha + 0.06f).coerceAtMost(0.88f))
+                                )
+                            )
+                        )
+                        .border(0.9.dp, p.purpleBorder, RoundedCornerShape(22.dp))
+                        .padding(horizontal = 10.dp, vertical = 12.dp)
                 ) {
                     Column(
                         modifier = Modifier.fillMaxSize(),
@@ -342,37 +323,53 @@ private fun AngelicShell(
                     ) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxWidth()
+                            verticalArrangement = Arrangement.spacedBy(5.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .verticalScroll(rememberScrollState())
                         ) {
                             Image(
                                 painter = painterResource(R.drawable.angelic_emblem),
-                                contentDescription = "ANGELIC Emblem",
+                                contentDescription = "ANGELIC Logo",
                                 modifier = Modifier.size(56.dp),
                                 contentScale = ContentScale.Fit
                             )
-                            Text("ANGELIC", color = p.textPrimary, fontSize = 19.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
-                            Text("Bedrock Client", color = p.textMuted, fontSize = 10.sp, letterSpacing = 0.8.sp)
+                            Text(
+                                "ANGELIC",
+                                color = p.textPrimary,
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 1.6.sp
+                            )
+                            Text(
+                                "Minecraft Bedrock Client",
+                                color = p.textMuted,
+                                fontSize = 9.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                             Spacer(Modifier.height(6.dp))
 
                             NAV_ITEMS.forEach { item ->
                                 val selected = currentTab == item.id
                                 GlassRow(
                                     selected = selected,
-                                    cornerRadius = 14.dp,
+                                    cornerRadius = 13.dp,
+                                    padding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                                     onClick = { currentTab = item.id }
                                 ) {
                                     Icon(
                                         item.icon,
                                         contentDescription = item.label,
-                                        tint = if (selected) p.accentBright else p.textPrimary,
-                                        modifier = Modifier.size(19.dp)
+                                        tint = if (selected) Color.White else p.textSecondary,
+                                        modifier = Modifier.size(17.dp)
                                     )
-                                    Spacer(Modifier.width(10.dp))
+                                    Spacer(Modifier.width(8.dp))
                                     Text(
                                         item.label,
-                                        color = if (selected) p.textPrimary else p.textSecondary,
-                                        fontSize = 13.sp,
+                                        color = if (selected) Color.White else p.textSecondary,
+                                        fontSize = 12.sp,
                                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -381,30 +378,72 @@ private fun AngelicShell(
                             }
                         }
 
-                        Box(
+                        Spacer(Modifier.height(8.dp))
+
+                        // Bottom version + real client status badge matching reference screenshot
+                        Row(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(50))
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
                                 .background(p.glassRow)
-                                .border(0.8.dp, p.silverBorder, RoundedCornerShape(50))
-                                .padding(horizontal = 12.dp, vertical = 5.dp)
+                                .border(0.8.dp, p.silverBorder, RoundedCornerShape(12.dp))
+                                .padding(horizontal = 10.dp, vertical = 7.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                "v${BuildConfig.VERSION_NAME} • Bedrock",
-                                color = p.textMuted,
-                                fontSize = 10.sp
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.WorkspacePremium,
+                                    contentDescription = null,
+                                    tint = p.accentBright,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    "v${BuildConfig.VERSION_NAME}",
+                                    color = p.textPrimary,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1
+                                )
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                val active = snapshot.config.general.clientEnabled
+                                Box(
+                                    modifier = Modifier
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(if (active) p.success else p.warning)
+                                )
+                                Text(
+                                    if (active) "Online" else "Paused",
+                                    color = p.textSecondary,
+                                    fontSize = 9.5.sp,
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                 }
 
-                // Active Workspace Content
+                // Main Content Area
                 Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                     ScreenHost(
                         tab = currentTab,
+                        settingsCategory = settingsCategory,
                         isWide = true,
                         snapshot = snapshot,
                         device = device,
                         onNavigate = { currentTab = it },
+                        onNavigateToSettings = { cat ->
+                            settingsCategory = cat
+                            currentTab = "settings"
+                        },
                         onLaunchMinecraft = onLaunchMinecraft,
                         onUpdateConfig = onUpdateConfig,
                         onToggleModule = onToggleModule,
@@ -431,27 +470,31 @@ private fun AngelicShell(
                         onOpenPackages = onOpenPackages,
                         onOpenModsManager = onOpenModsManager,
                         onOpenClassicSettings = onOpenClassicSettings,
-                        onOpenClassicLauncher = onOpenClassicLauncher,
                         onCheckUpdates = onCheckUpdates
                     )
                 }
             }
         } else {
-            // Portrait Phone Responsive Layout
+            // Adaptive Portrait / Narrow Multi-Window Layout
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     ScreenHost(
                         tab = currentTab,
+                        settingsCategory = settingsCategory,
                         isWide = false,
                         snapshot = snapshot,
                         device = device,
                         onNavigate = { currentTab = it },
+                        onNavigateToSettings = { cat ->
+                            settingsCategory = cat
+                            currentTab = "settings"
+                        },
                         onLaunchMinecraft = onLaunchMinecraft,
                         onUpdateConfig = onUpdateConfig,
                         onToggleModule = onToggleModule,
@@ -478,37 +521,38 @@ private fun AngelicShell(
                         onOpenPackages = onOpenPackages,
                         onOpenModsManager = onOpenModsManager,
                         onOpenClassicSettings = onOpenClassicSettings,
-                        onOpenClassicLauncher = onOpenClassicLauncher,
                         onCheckUpdates = onCheckUpdates
                     )
                 }
 
-                // Floating Glass Bottom Navigation
+                // Scrollable Glass Bottom Navigation Bar (zero clipped labels!)
                 GlassPanel(
-                    cornerRadius = 20.dp,
+                    cornerRadius = 18.dp,
                     padding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         NAV_ITEMS.forEach { item ->
                             val selected = currentTab == item.id
                             Column(
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(if (selected) p.accent.copy(alpha = 0.24f) else Color.Transparent)
+                                    .widthIn(min = 52.dp)
+                                    .clip(RoundedCornerShape(11.dp))
+                                    .background(if (selected) p.accent.copy(alpha = 0.34f) else Color.Transparent)
                                     .clickable { currentTab = item.id }
-                                    .padding(vertical = 6.dp),
+                                    .padding(horizontal = 8.dp, vertical = 6.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 Icon(
                                     item.icon,
                                     contentDescription = item.label,
-                                    tint = if (selected) p.accentBright else p.textMuted,
-                                    modifier = Modifier.size(20.dp)
+                                    tint = if (selected) Color.White else p.textMuted,
+                                    modifier = Modifier.size(18.dp)
                                 )
                                 Text(
                                     item.label.substringBefore(" "),
@@ -523,17 +567,16 @@ private fun AngelicShell(
             }
         }
 
-        // Animated Dark-Glass Notification Toast
         AnimatedVisibility(
             visible = toastMessage != null,
-            enter = fadeIn(),
-            exit = fadeOut(),
+            enter = fadeIn(tween(160)),
+            exit = fadeOut(tween(160)),
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(top = 12.dp)
+                .padding(top = 10.dp)
         ) {
-            GlassPanel(active = true, cornerRadius = 50.dp, padding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)) {
+            GlassPanel(active = true, cornerRadius = 50.dp, padding = PaddingValues(horizontal = 16.dp, vertical = 9.dp)) {
                 Text(toastMessage.orEmpty(), color = p.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
             }
         }
@@ -543,10 +586,12 @@ private fun AngelicShell(
 @Composable
 private fun ScreenHost(
     tab: String,
+    settingsCategory: String,
     isWide: Boolean,
     snapshot: EngineSnapshot,
     device: DeviceAndGameStatus,
     onNavigate: (String) -> Unit,
+    onNavigateToSettings: (String) -> Unit,
     onLaunchMinecraft: () -> Unit,
     onUpdateConfig: (AngelicConfig) -> Unit,
     onToggleModule: (String, Boolean) -> Unit,
@@ -573,25 +618,29 @@ private fun ScreenHost(
     onOpenPackages: () -> Unit,
     onOpenModsManager: () -> Unit,
     onOpenClassicSettings: () -> Unit,
-    onOpenClassicLauncher: () -> Unit,
     onCheckUpdates: () -> Unit
 ) {
-    Crossfade(targetState = tab, label = "screenHost") { active ->
+    val animMs = if (snapshot.config.theme.reducedMotion || snapshot.config.performance.lowPerformanceMode) 0 else 180
+    Crossfade(
+        targetState = tab,
+        animationSpec = tween(animMs),
+        label = "screenHost"
+    ) { active ->
         when (active) {
             "home" -> HomeScreen(
                 snapshot = snapshot,
                 device = device,
                 onLaunchMinecraft = onLaunchMinecraft,
                 onNavigate = onNavigate,
-                onToggleClient = { onUpdateConfig(snapshot.config.copy(general = snapshot.config.general.copy(clientEnabled = it))) },
-                onToggleWatermark = { onUpdateConfig(snapshot.config.copy(general = snapshot.config.general.copy(showWatermark = it))) },
-                onActivateProfile = onActivateProfile,
+                onNavigateToSettingsCategory = onNavigateToSettings,
+                onToggleThemeMode = {
+                    val next = if (snapshot.config.theme.mode == "light_glass") "heavenly_dark_glass" else "light_glass"
+                    onUpdateConfig(snapshot.config.copy(theme = snapshot.config.theme.copy(mode = next)))
+                },
                 onOpenInstances = onOpenInstances,
-                onOpenContent = onOpenContent,
-                onOpenAccounts = onOpenAccounts,
-                onOpenPackages = onOpenPackages,
-                onOpenModsManager = onOpenModsManager,
-                onCheckUpdates = onCheckUpdates
+                onOpenTools = { onNavigate("tools") },
+                onCheckUpdates = onCheckUpdates,
+                onExportDiagnosticLog = onExportDiagnosticLog
             )
             "modules" -> ModulesScreen(
                 snapshot = snapshot,
@@ -620,17 +669,32 @@ private fun ScreenHost(
                 onImportJson = onImportProfile,
                 onRestoreBackup = onRestoreBackup
             )
+            "tools" -> LauncherToolsScreen(
+                device = device,
+                onOpenInstances = onOpenInstances,
+                onOpenContent = onOpenContent,
+                onOpenPackages = onOpenPackages,
+                onOpenAccounts = onOpenAccounts,
+                onOpenModsManager = onOpenModsManager,
+                onOpenClassicSettings = onOpenClassicSettings,
+                onCheckUpdates = onCheckUpdates,
+                onExportDiagnosticLog = onExportDiagnosticLog
+            )
             "settings" -> SettingsScreen(
                 snapshot = snapshot,
                 device = device,
                 isWide = isWide,
+                initialCategory = settingsCategory,
                 onUpdateConfig = onUpdateConfig,
+                onResetHud = onResetHud,
+                onLaunchMinecraft = onLaunchMinecraft,
                 onOpenAccounts = onOpenAccounts,
                 onOpenInstances = onOpenInstances,
                 onOpenClassicSettings = onOpenClassicSettings,
                 onCheckUpdates = onCheckUpdates,
                 onExportConfig = onExportConfig,
                 onRestoreBackup = onRestoreBackup,
+                onExportDiagnosticLog = onExportDiagnosticLog,
                 onResetAll = onResetAll
             )
             "about" -> AboutScreen(

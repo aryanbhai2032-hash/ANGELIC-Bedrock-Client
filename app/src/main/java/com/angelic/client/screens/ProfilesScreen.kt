@@ -45,13 +45,16 @@ fun ProfilesScreen(
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Column {
-                Text("Profiles", color = p.textPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Text("Auto-saved structured JSON configurations", color = p.textSecondary, fontSize = 12.sp)
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Profiles", color = p.textPrimary, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text("Auto-saved JSON configurations", color = p.textSecondary, fontSize = 11.5.sp, maxLines = 1)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 GlassChip("Restore", false, onRestoreBackup)
                 GlassChip("Import", false, { importText = ""; showImport = true })
                 GlassChip("+ New", true, { newName = ""; newDesc = ""; showCreate = true })

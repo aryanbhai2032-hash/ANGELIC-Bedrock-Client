@@ -1,8 +1,31 @@
 {
   "schemaVersion": 1,
-  "headline": "ANGELIC v.1.1.1",
-  "summary": "Public Minecraft Bedrock & Pocket Edition Android launcher release with MC 1.26.71.1 fixes, guarded PlayGamesSdk initialization, JNI guards, and updated documentation.",
+  "headline": "ANGELIC v2.1.0",
+  "summary": "Complete obsidian-violet dark glass redesign, persistent blur & bloom, unified HUD editor repair, floating-window visibility controls, 6-stage startup splash, new adaptive icon, and compact LAVA-phone responsive layout.",
   "sections": [
+    {
+      "title": "v2.1.0 - Complete Client Upgrade & HUD Editor Repair",
+      "items": [
+        {
+          "text": "Redesigned the entire launcher in midnight-black & neon-violet dark glass with winged-A halo branding, celestial hero banner, Launcher Tools hub, and 7-tab navigation."
+        },
+        {
+          "text": "Added persistent glass blur & bloom backdrop that stays active across tab, category, dialog, and back navigation with Blur/Bloom toggles, intensity, transparency, and Low Performance Mode."
+        },
+        {
+          "text": "Repaired the in-world HUD Editor with a unified IDLE/EDITING state machine, Undo/Redo, Cancel revert, Save, Done, Reset, Reset All, draggable Crosshair + Center, element chips, and FPS/CPS sync."
+        },
+        {
+          "text": "Added Floating Window visibility controls (Master ON/OFF, Auto-Pause via PreloaderInput, Manual Hide/Show, in-menu Hide Button, normalized drag position persistence, and dark-glass floating button)."
+        },
+        {
+          "text": "Replaced the startup animation with a new 6-stage winged-A reveal (obeying reduced motion) and replaced the adaptive square/round application icon."
+        },
+        {
+          "text": "Fixed compact landscape clipping across Home, Modules, Profiles, HUD Editor, and 7-category Settings for LAVA phones and small displays."
+        }
+      ]
+    },
     {
       "title": "v.1.1.1 - Public Minecraft Bedrock Launcher Release",
       "items": [

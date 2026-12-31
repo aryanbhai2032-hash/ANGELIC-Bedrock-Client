@@ -19,19 +19,19 @@ final class ModMenuPreferences {
     void put(String key, boolean value) { prefs.edit().putBoolean(key, value).apply(); }
     int mode() { return number("theme", 1, 0, 2); }
     int accentSource() { return number("accent_source", 0, 0, 1); }
-    int customAccent() { return prefs.getInt("accent", 0xFF737380) | 0xFF000000; }
+    int customAccent() { return prefs.getInt("accent", 0xFF9B5CFF) | 0xFF000000; }
     int palette() {
         String id = prefs.getString("palette_id", null);
         if (id != null) {
             for (int i = 0; i < ModMenuTheme.PRESET_IDS.length; i++) {
                 if (id.equals(ModMenuTheme.PRESET_IDS[i])) return i;
             }
-            return 0;
+            return 4;
         }
-        if (!prefs.contains("palette")) return 0;
+        if (!prefs.contains("palette")) return 4;
         int[] legacy = {0, 0, 5, 3, 6, 1, 2, 4, 7, 3, 1, 5, 8, 5, 7, 0};
         int previous = prefs.getInt("palette", 0);
-        int migrated = previous >= 0 && previous < legacy.length ? legacy[previous] : 0;
+        int migrated = previous >= 0 && previous < legacy.length ? legacy[previous] : 4;
         setPalette(migrated);
         return migrated;
     }
@@ -40,15 +40,15 @@ final class ModMenuPreferences {
         int selected = ModMenuGeometry.clamp(index, 0, ModMenuTheme.PRESET_IDS.length - 1);
         prefs.edit().putString("palette_id", ModMenuTheme.PRESET_IDS[selected]).remove("palette").apply();
     }
-    int elementRadius() { return number("element_radius", 8, 3, 14); }
-    int radius() { return number("radius", 14, 6, 22); }
+    int elementRadius() { return number("element_radius", 10, 3, 14); }
+    int radius() { return number("radius", 16, 6, 22); }
     int textScale() { return number("text_scale", 100, 85, 135); }
-    int width(boolean compact) { return number(compact ? "list_width" : "width", compact ? 52 : 100, 35, 100); }
-    int height() { return number("height", 100, 55, 100); }
+    int width(boolean compact) { return number(compact ? "list_width" : "width", compact ? 52 : 94, 35, 100); }
+    int height() { return number("height", 92, 55, 100); }
     int positionX() { return number("position_x", 500, 0, 1000); }
     int positionY() { return number("position_y", 500, 0, 1000); }
-    int dim() { return number("dim", 10, 0, 60); }
-    int buttonSize() { return number("button_size", 53, 32, 76); }
+    int dim() { return number("dim", 28, 0, 60); }
+    int buttonSize() { return number("button_size", 50, 36, 72); }
     int buttonShape() { return number("button_shape", 1, 0, 2); }
     int notificationPosition() { return number("notification_position", 5, 0, 5); }
     int notificationDuration() { return number("notification_duration", 2500, 1000, 6000); }

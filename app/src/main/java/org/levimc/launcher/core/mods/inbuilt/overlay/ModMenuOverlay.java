@@ -87,8 +87,8 @@ public class ModMenuOverlay {
     private ModMenuAdapter adapter;
     private EditText searchInput;
     private ImageButton clearSearchBtn;
-    private TextView navModules, navSettings, navHudEditor;
-    private ImageButton compactNavModules, compactNavSettings, compactNavHudEditor;
+    private TextView navModules, navSettings, navHudEditor, navHideFloating;
+    private ImageButton compactNavModules, compactNavSettings, compactNavHudEditor, compactNavHideFloating;
     private TextView filterAll, filterFavorites, filterEnabled, filterInbuilt, filterExternal;
     private TextView moduleCountText, emptyStateText;
     private TextView compactFilterSelector, compactModuleCount;
@@ -126,6 +126,7 @@ public class ModMenuOverlay {
     private int settingsScrollPosition;
     private final Map<String, Integer> legacyConfigScrollPositions = new HashMap<>();
     private boolean restoringLastSection;
+    private boolean hidingToOpenHudEditor;
     
     private ModMenuCallback callback;
     private ModNotificationManager notificationManager;
@@ -321,9 +322,11 @@ public class ModMenuOverlay {
         navModules = overlayView.findViewById(R.id.nav_modules);
         navSettings = overlayView.findViewById(R.id.nav_settings);
         navHudEditor = overlayView.findViewById(R.id.nav_hud_editor);
+        navHideFloating = overlayView.findViewById(R.id.nav_hide_floating_btn);
         compactNavModules = overlayView.findViewById(R.id.nav_modules_compact);
         compactNavSettings = overlayView.findViewById(R.id.nav_settings_compact);
         compactNavHudEditor = overlayView.findViewById(R.id.nav_hud_editor_compact);
+        compactNavHideFloating = overlayView.findViewById(R.id.nav_hide_floating_btn_compact);
         filterAll = overlayView.findViewById(R.id.filter_all);
         filterFavorites = overlayView.findViewById(R.id.filter_favorites);
         filterEnabled = overlayView.findViewById(R.id.filter_enabled);
@@ -339,6 +342,9 @@ public class ModMenuOverlay {
         compactModeSwitch = overlayView.findViewById(R.id.switch_compact_mod_menu);
 
         View hudEditorTools = overlayView.findViewById(R.id.hud_editor_tools);
+        if (hudEditorTools != null) {
+            hudEditorTools.setVisibility(View.GONE);
+        }
         View hudEditorDragHandle = overlayView.findViewById(R.id.hud_editor_drag_handle);
         if (hudEditorDragHandle != null) setupHudEditorDragHandle(hudEditorDragHandle, hudEditorTools);
         View btnHudSave = overlayView.findViewById(R.id.btn_hud_save);
@@ -369,11 +375,24 @@ public class ModMenuOverlay {
         }
 
         if (navHudEditor != null) {
-            navHudEditor.setOnClickListener(v -> enterHudEditorMode(modMenuContainer, hudEditorTools));
+            navHudEditor.setOnClickListener(v -> openUnifiedHudEditor());
         }
         if (compactNavHudEditor != null) {
-            compactNavHudEditor.setOnClickListener(v -> enterHudEditorMode(modMenuContainer, hudEditorTools));
+            compactNavHudEditor.setOnClickListener(v -> openUnifiedHudEditor());
         }
+        View.OnClickListener hideFloatingListener = v -> {
+            InbuiltModManager imm = InbuiltModManager.getInstance(activity);
+            imm.setFloatingManualHidden(true);
+            com.angelic.core.AngelicSync.persistFloatingFromManager(activity);
+            activeSection = MenuSection.MODULES;
+            hide();
+            InbuiltOverlayManager overlayManager = InbuiltOverlayManager.getInstance();
+            if (overlayManager != null) {
+                overlayManager.refreshRuntimeVisibility();
+            }
+        };
+        if (navHideFloating != null) navHideFloating.setOnClickListener(hideFloatingListener);
+        if (compactNavHideFloating != null) compactNavHideFloating.setOnClickListener(hideFloatingListener);
         
         if (btnHudSave != null) {
             btnHudSave.setOnClickListener(v -> {
@@ -384,7 +403,8 @@ public class ModMenuOverlay {
         View btnHudReset = overlayView.findViewById(R.id.btn_hud_reset);
         if (btnHudReset != null) {
             btnHudReset.setOnClickListener(v -> {
-                InbuiltOverlayManager.getInstance().resetAllPositionsToCenter();
+                InbuiltOverlayManager overlayManager = InbuiltOverlayManager.getInstance();
+                if (overlayManager != null) overlayManager.resetAllPositionsToCenter();
             });
         }
 
@@ -396,7 +416,6 @@ public class ModMenuOverlay {
         
         // Close on background tap
         overlayView.setOnClickListener(v -> {
-            // Only hide if not in HUD editor mode
             if (hudEditorTools == null || hudEditorTools.getVisibility() != View.VISIBLE) {
                 hide();
             }
@@ -640,7 +659,8 @@ public class ModMenuOverlay {
                     if (!found) showModulesSection();
                     break;
                 case HUD_EDITOR:
-                    enterHudEditorMode(menuContainer, overlayView.findViewById(R.id.hud_editor_tools));
+                    activeSection = MenuSection.MODULES;
+                    showModulesSection();
                     break;
                 case MODULES:
                 default:
@@ -649,6 +669,45 @@ public class ModMenuOverlay {
             }
         } finally {
             restoringLastSection = false;
+        }
+    }
+
+    private void openUnifiedHudEditor() {
+        saveVisibleScrollPosition();
+        activeSection = MenuSection.MODULES;
+        hidingToOpenHudEditor = true;
+        hideImmediateForEditor();
+        InbuiltOverlayManager overlayManager = InbuiltOverlayManager.getInstance();
+        if (overlayManager != null) {
+            overlayManager.setHudEditorMode(true);
+        }
+    }
+
+    private void hideImmediateForEditor() {
+        ModMenuDialogs.dismissAll();
+        searchHandler.removeCallbacks(searchRunnable);
+        if (overlayView != null) {
+            RuntimeConfigView.stop(overlayView.findViewById(R.id.mod_config_content));
+            overlayView.animate().cancel();
+            View toRemove = overlayView;
+            WindowManager.LayoutParams lp = wmParams;
+            overlayView = null;
+            wmParams = null;
+            isShowing = false;
+            hiding = false;
+            hidingToOpenHudEditor = false;
+            try {
+                if (lp != null && windowManager != null) {
+                    windowManager.removeViewImmediate(toRemove);
+                } else {
+                    ViewGroup rootView = activity.findViewById(android.R.id.content);
+                    if (rootView != null) rootView.removeView(toRemove);
+                }
+            } catch (Exception ignored) {}
+        } else {
+            isShowing = false;
+            hiding = false;
+            hidingToOpenHudEditor = false;
         }
     }
 
@@ -1018,6 +1077,8 @@ public class ModMenuOverlay {
         setNavigationMode(navModules, compactNavModules, R.string.mod_menu_modules, compact);
         setNavigationMode(navHudEditor, compactNavHudEditor, R.string.mod_menu_hud_editor, compact);
         setNavigationMode(navSettings, compactNavSettings, R.string.mm_customize, compact);
+        if (navHideFloating != null) navHideFloating.setVisibility(sidebarCollapsed ? View.GONE : View.VISIBLE);
+        if (compactNavHideFloating != null) compactNavHideFloating.setVisibility(sidebarCollapsed ? View.VISIBLE : View.GONE);
         updateNavigationItem(navModules, compactNavModules, activeSection == MenuSection.MODULES);
         updateNavigationItem(navSettings, compactNavSettings, activeSection == MenuSection.SETTINGS);
         updateNavigationItem(navHudEditor, compactNavHudEditor, activeSection == MenuSection.HUD_EDITOR);
@@ -1258,33 +1319,44 @@ public class ModMenuOverlay {
     public void hide() {
         if (!isShowing || overlayView == null || hiding) return;
         hiding = true;
+        boolean wasOpeningEditor = hidingToOpenHudEditor;
+        hidingToOpenHudEditor = false;
+        activeSection = MenuSection.MODULES;
         ModMenuDialogs.dismissAll();
         saveVisibleScrollPosition();
         searchHandler.removeCallbacks(searchRunnable);
         RuntimeConfigView.stop(overlayView.findViewById(R.id.mod_config_content));
 
-        InbuiltOverlayManager overlayManager = InbuiltOverlayManager.getInstance();
-        if (overlayManager != null) {
-            overlayManager.setHudEditorMode(false);
-            overlayManager.setHudEditorSelectionListener(null);
+        if (!wasOpeningEditor) {
+            InbuiltOverlayManager overlayManager = InbuiltOverlayManager.getInstance();
+            if (overlayManager != null && overlayManager.isHudEditorMode()) {
+                overlayManager.setHudEditorSelectionListener(null);
+            }
         }
         
         Runnable performHide = () -> {
-            handler.post(() -> {
-                try {
-                    if (wmParams != null && windowManager != null) {
-                        windowManager.removeView(overlayView);
-                    } else {
-                        ViewGroup rootView = activity.findViewById(android.R.id.content);
-                        if (rootView != null) {
-                            rootView.removeView(overlayView);
-                        }
-                    }
-                } catch (Exception ignored) {}
+            Runnable clean = () -> {
+                View toRemove = overlayView;
+                WindowManager.LayoutParams lp = wmParams;
                 overlayView = null;
+                wmParams = null;
                 isShowing = false;
                 hiding = false;
-            });
+                if (toRemove != null) {
+                    try {
+                        if (lp != null && windowManager != null) {
+                            windowManager.removeViewImmediate(toRemove);
+                        } else {
+                            ViewGroup rootView = activity.findViewById(android.R.id.content);
+                            if (rootView != null) {
+                                rootView.removeView(toRemove);
+                            }
+                        }
+                    } catch (Exception ignored) {}
+                }
+            };
+            if (Looper.myLooper() == Looper.getMainLooper()) clean.run();
+            else handler.post(clean);
         };
         
         View menuContainer = overlayView.findViewById(R.id.mod_menu_container);
@@ -1293,7 +1365,7 @@ public class ModMenuOverlay {
         } else {
             performHide.run();
         }
-        overlayView.animate().alpha(0f).setDuration(180).start();
+        overlayView.animate().alpha(0f).setDuration(160).start();
     }
     
     public boolean isShowing() {
@@ -1318,32 +1390,41 @@ public class ModMenuOverlay {
         ModMenuSurface surface = overlayView.findViewById(R.id.mod_menu_surface);
         surface.setRadius(dp(theme.radius));
         applyMenuOpacity();
-        overlayView.setBackgroundColor(Color.argb(Math.round(preferences.dim() * 2.55f), 0, 0, 0));
+        overlayView.setBackgroundColor(Color.argb(Math.round(preferences.dim() * 2.55f), 5, 3, 14));
         ((TextView) overlayView.findViewById(R.id.menu_page_title)).setTextColor(theme.text);
         ((TextView) overlayView.findViewById(R.id.config_title)).setTextColor(theme.text);
         searchInput.setTextColor(theme.text);
         searchInput.setHintTextColor(theme.secondary);
-        overlayView.findViewById(R.id.search_container).setBackground(theme.shape(theme.raised, 6, true));
+        overlayView.findViewById(R.id.search_container).setBackground(theme.shape(theme.raised, 8, true));
         for (int id : new int[]{R.id.btn_close_menu, R.id.btn_clear_search, R.id.btn_back_to_modules,
                 R.id.menu_resize_handle, R.id.btn_menu_search, R.id.btn_menu_compact}) {
             ImageButton button = overlayView.findViewById(id);
             button.setBackgroundTintList(null);
             button.setImageTintList(ColorStateList.valueOf(theme.secondary));
-            button.setBackground(theme.touch(Color.TRANSPARENT, 5, false));
+            button.setBackground(theme.touch(Color.TRANSPARENT, 6, false));
         }
         ViewGroup search = overlayView.findViewById(R.id.search_container);
-        ((android.widget.ImageView) search.getChildAt(0)).setImageTintList(ColorStateList.valueOf(theme.secondary));
+        ((android.widget.ImageView) search.getChildAt(0)).setImageTintList(ColorStateList.valueOf(theme.accent));
         android.widget.ImageView logo = (android.widget.ImageView) modMenuLogo;
         logo.setImageTintList(null);
         logo.setImageResource(R.drawable.angelic_emblem);
-        logo.setBackground(theme.shape(Color.WHITE, 7, false));
+        logo.setBackground(theme.shape(0xCC160F2E, 8, true));
         ViewGroup brand = overlayView.findViewById(R.id.menu_brand_labels);
         ((TextView) brand.getChildAt(0)).setTextColor(theme.text);
-        ((TextView) brand.getChildAt(1)).setTextColor(theme.secondary);
+        ((TextView) brand.getChildAt(1)).setTextColor(theme.accent);
         ((TextView) overlayView.findViewById(R.id.menu_navigation_label)).setTextColor(theme.secondary);
         ((TextView) overlayView.findViewById(R.id.menu_sidebar_footer)).setTextColor(theme.secondary);
         overlayView.findViewById(R.id.menu_sidebar_border).setBackgroundColor(theme.outline);
         overlayView.findViewById(R.id.menu_header_border).setBackgroundColor(theme.outline);
+        if (navHideFloating != null) {
+            navHideFloating.setTextColor(theme.secondary);
+            navHideFloating.setCompoundDrawableTintList(ColorStateList.valueOf(theme.secondary));
+            navHideFloating.setBackground(theme.touch(Color.TRANSPARENT, 6, false));
+        }
+        if (compactNavHideFloating != null) {
+            compactNavHideFloating.setImageTintList(ColorStateList.valueOf(theme.secondary));
+            compactNavHideFloating.setBackground(theme.touch(Color.TRANSPARENT, 6, false));
+        }
         emptyStateText.setTextColor(theme.secondary);
         ((android.widget.ImageView) ((ViewGroup) emptyState).getChildAt(0)).setImageTintList(ColorStateList.valueOf(theme.secondary));
         theme.button(overlayView.findViewById(R.id.menu_clear_filters), false);
@@ -1500,6 +1581,8 @@ public class ModMenuOverlay {
             setNavigationMode(navModules, compactNavModules, R.string.mod_menu_modules, compactMode);
             setNavigationMode(navHudEditor, compactNavHudEditor, R.string.mod_menu_hud_editor, compactMode);
             setNavigationMode(navSettings, compactNavSettings, R.string.mm_customize, compactMode);
+            if (navHideFloating != null) navHideFloating.setVisibility(sidebarCollapsed ? View.GONE : View.VISIBLE);
+            if (compactNavHideFloating != null) compactNavHideFloating.setVisibility(sidebarCollapsed ? View.VISIBLE : View.GONE);
         }
         if (modsLayoutManager != null) {
             int columns = ModMenuGeometry.columns(Math.max(1, width - dp(sidebarWidth + 24)),

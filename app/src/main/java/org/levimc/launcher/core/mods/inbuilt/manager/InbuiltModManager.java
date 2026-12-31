@@ -22,6 +22,13 @@ public class InbuiltModManager {
     private static final String KEY_MOD_MENU_COMPACT = "mod_menu_compact";
     private static final String KEY_MOD_MENU_KEYBIND = "mod_menu_keybind";
     private static final String KEY_PAUSE_MENU_ONLY = "pause_menu_only";
+    private static final String KEY_FLOATING_MASTER_ENABLED = "floating_master_enabled";
+    private static final String KEY_FLOATING_MANUAL_HIDDEN = "floating_manual_hidden";
+    private static final String KEY_FLOATING_AUTO_PAUSE_VIS = "floating_auto_pause_visibility";
+    private static final String KEY_FLOATING_EDIT_HUD_PILL = "floating_show_edit_hud_pill";
+    private static final String KEY_FLOATING_BTN_X_NORM = "floating_btn_x_norm";
+    private static final String KEY_FLOATING_BTN_Y_NORM = "floating_btn_y_norm";
+    private static final String KEY_FLOATING_BTN_SIZE_DP = "floating_btn_size_dp";
     private static final String KEY_HIDE_LAUNCHER_HUD = "hide_launcher_hud_with_minecraft";
     private static final String KEY_FAVORITE_MOD_KEYS = "favorite_mod_keys";
     private static final String KEY_INBUILT_MOD_ENABLED_PREFIX = "inbuilt_mod_enabled_";
@@ -47,7 +54,7 @@ public class InbuiltModManager {
     private static final String KEY_HOTBAR_SLOT_ENABLED_PREFIX = "hotbar_slot_enabled_";
     private static final int DEFAULT_OVERLAY_BUTTON_SIZE = 56;
     private static final int DEFAULT_OVERLAY_OPACITY = 100;
-    private static final int MIN_MOD_MENU_OPACITY = 70;
+    private static final int MIN_MOD_MENU_OPACITY = 60;
     private static final int DEFAULT_ZOOM_LEVEL = 10;
     private static final int DEFAULT_ZOOM_TRANSITION_DURATION = 150;
     private static final int DEFAULT_CURSOR_SENSITIVITY = 120;
@@ -64,6 +71,10 @@ public class InbuiltModManager {
         prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         preferenceListener = (sharedPreferences, key) -> {
             if (KEY_PAUSE_MENU_ONLY.equals(key) ||
+                    KEY_FLOATING_MASTER_ENABLED.equals(key) ||
+                    KEY_FLOATING_MANUAL_HIDDEN.equals(key) ||
+                    KEY_FLOATING_AUTO_PAUSE_VIS.equals(key) ||
+                    KEY_FLOATING_EDIT_HUD_PILL.equals(key) ||
                     (key != null && key.startsWith(KEY_OVERLAY_SHOW_EVERYWHERE_PREFIX))) {
                 overlayVisibilityRevision.incrementAndGet();
             }
@@ -198,6 +209,61 @@ public class InbuiltModManager {
 
     public void setPauseMenuOnly(boolean enabled) {
         prefs.edit().putBoolean(KEY_PAUSE_MENU_ONLY, enabled).apply();
+    }
+
+    public boolean isFloatingMasterEnabled() {
+        return prefs.getBoolean(KEY_FLOATING_MASTER_ENABLED, true);
+    }
+
+    public void setFloatingMasterEnabled(boolean enabled) {
+        prefs.edit().putBoolean(KEY_FLOATING_MASTER_ENABLED, enabled).apply();
+    }
+
+    public boolean isFloatingManualHidden() {
+        return prefs.getBoolean(KEY_FLOATING_MANUAL_HIDDEN, false);
+    }
+
+    public void setFloatingManualHidden(boolean hidden) {
+        prefs.edit().putBoolean(KEY_FLOATING_MANUAL_HIDDEN, hidden).apply();
+    }
+
+    public boolean isFloatingAutoPauseVisibility() {
+        return prefs.getBoolean(KEY_FLOATING_AUTO_PAUSE_VIS, isPauseMenuOnly());
+    }
+
+    public void setFloatingAutoPauseVisibility(boolean enabled) {
+        prefs.edit().putBoolean(KEY_FLOATING_AUTO_PAUSE_VIS, enabled).apply();
+    }
+
+    public boolean isFloatingShowEditHudPill() {
+        return prefs.getBoolean(KEY_FLOATING_EDIT_HUD_PILL, true);
+    }
+
+    public void setFloatingShowEditHudPill(boolean enabled) {
+        prefs.edit().putBoolean(KEY_FLOATING_EDIT_HUD_PILL, enabled).apply();
+    }
+
+    public float getFloatingButtonXNorm() {
+        return Math.max(0f, Math.min(0.95f, prefs.getFloat(KEY_FLOATING_BTN_X_NORM, 0.025f)));
+    }
+
+    public float getFloatingButtonYNorm() {
+        return Math.max(0f, Math.min(0.92f, prefs.getFloat(KEY_FLOATING_BTN_Y_NORM, 0.24f)));
+    }
+
+    public void setFloatingButtonNormalizedPos(float xNorm, float yNorm) {
+        prefs.edit()
+                .putFloat(KEY_FLOATING_BTN_X_NORM, Math.max(0f, Math.min(0.95f, xNorm)))
+                .putFloat(KEY_FLOATING_BTN_Y_NORM, Math.max(0f, Math.min(0.92f, yNorm)))
+                .apply();
+    }
+
+    public int getFloatingButtonSizeDp() {
+        return Math.max(40, Math.min(72, prefs.getInt(KEY_FLOATING_BTN_SIZE_DP, 50)));
+    }
+
+    public void setFloatingButtonSizeDp(int sizeDp) {
+        prefs.edit().putInt(KEY_FLOATING_BTN_SIZE_DP, Math.max(40, Math.min(72, sizeDp))).apply();
     }
 
     public Set<String> getFavoriteModKeys() {

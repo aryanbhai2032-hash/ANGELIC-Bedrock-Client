@@ -29,6 +29,7 @@ data class AngelicConfig(
     val general: GeneralConfig = GeneralConfig(),
     val performance: PerformanceConfig = PerformanceConfig(),
     val game: GameConfig = GameConfig(),
+    @SerializedName("floating_window") val floatingWindow: FloatingWindowConfig = FloatingWindowConfig(),
     val theme: ThemeConfig = ThemeConfig(),
     val account: AccountConfig = AccountConfig(),
     @SerializedName("hud_layout") val hudLayout: List<HudElementLayout> = emptyList(),
@@ -48,11 +49,12 @@ data class GeneralConfig(
 
 data class PerformanceConfig(
     val mode: String = "balanced",
+    @SerializedName("low_performance_mode") val lowPerformanceMode: Boolean = false,
     @SerializedName("ui_animations_enabled") val uiAnimationsEnabled: Boolean = true,
     @SerializedName("background_particles") val backgroundParticles: Boolean = true,
     @SerializedName("background_blur") val backgroundBlur: Boolean = true,
     @SerializedName("diagnostics_overlay") val diagnosticsOverlay: Boolean = false,
-    @SerializedName("max_particle_count") val maxParticleCount: Int = 28
+    @SerializedName("max_particle_count") val maxParticleCount: Int = 24
 )
 
 data class GameConfig(
@@ -62,17 +64,35 @@ data class GameConfig(
     @SerializedName("pause_menu_only_mod_menu") val pauseMenuOnlyModMenu: Boolean = false,
     @SerializedName("hide_launcher_hud_in_menus") val hideLauncherHudInMenus: Boolean = true,
     @SerializedName("mod_menu_opacity") val modMenuOpacity: Int = 92,
-    @SerializedName("mod_menu_button_opacity") val modMenuButtonOpacity: Int = 85,
+    @SerializedName("mod_menu_button_opacity") val modMenuButtonOpacity: Int = 88,
     @SerializedName("auto_backup_worlds_notice") val autoBackupWorldsNotice: Boolean = true
+)
+
+data class FloatingWindowConfig(
+    @SerializedName("master_enabled") val masterEnabled: Boolean = true,
+    @SerializedName("auto_pause_visibility") val autoPauseVisibility: Boolean = false,
+    @SerializedName("manual_hidden") val manualHidden: Boolean = false,
+    @SerializedName("show_edit_hud_pill") val showEditHudPill: Boolean = true,
+    @SerializedName("button_x_norm") val buttonXNorm: Float = 0.025f,
+    @SerializedName("button_y_norm") val buttonYNorm: Float = 0.24f,
+    @SerializedName("button_opacity") val buttonOpacity: Int = 88,
+    @SerializedName("menu_opacity") val menuOpacity: Int = 92,
+    @SerializedName("button_size_dp") val buttonSizeDp: Int = 50,
+    @SerializedName("compact_menu") val compactMenu: Boolean = false
 )
 
 data class ThemeConfig(
     val mode: String = "heavenly_dark_glass",
-    @SerializedName("accent_hex") val accentHex: String = "#A78BFA",
+    @SerializedName("accent_hex") val accentHex: String = "#9B5CFF",
+    @SerializedName("blur_enabled") val blurEnabled: Boolean = true,
+    @SerializedName("blur_intensity") val blurIntensity: Float = 0.62f,
+    @SerializedName("bloom_enabled") val bloomEnabled: Boolean = true,
+    @SerializedName("bloom_intensity") val bloomIntensity: Float = 0.72f,
     @SerializedName("glow_intensity") val glowIntensity: Float = 0.72f,
-    @SerializedName("panel_opacity") val panelOpacity: Float = 0.72f,
+    @SerializedName("panel_opacity") val panelOpacity: Float = 0.68f,
     @SerializedName("animation_intensity") val animationIntensity: Float = 0.85f,
-    @SerializedName("background_style") val backgroundStyle: String = "angelic_moonlight"
+    @SerializedName("reduced_motion") val reducedMotion: Boolean = false,
+    @SerializedName("background_style") val backgroundStyle: String = "angelic_waves"
 )
 
 data class AccountConfig(

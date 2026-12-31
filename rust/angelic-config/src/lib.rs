@@ -88,6 +88,7 @@ impl Default for GeneralConfig {
 #[serde(default)]
 pub struct PerformanceConfig {
     pub mode: PerformanceMode,
+    pub low_performance_mode: bool,
     pub ui_animations_enabled: bool,
     pub background_particles: bool,
     pub background_blur: bool,
@@ -99,11 +100,12 @@ impl Default for PerformanceConfig {
     fn default() -> Self {
         Self {
             mode: PerformanceMode::Balanced,
+            low_performance_mode: false,
             ui_animations_enabled: true,
             background_particles: true,
             background_blur: true,
             diagnostics_overlay: false,
-            max_particle_count: 28,
+            max_particle_count: 24,
         }
     }
 }
@@ -130,8 +132,40 @@ impl Default for GameConfig {
             pause_menu_only_mod_menu: false,
             hide_launcher_hud_in_menus: true,
             mod_menu_opacity: 92,
-            mod_menu_button_opacity: 85,
+            mod_menu_button_opacity: 88,
             auto_backup_worlds_notice: true,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct FloatingWindowConfig {
+    pub master_enabled: bool,
+    pub auto_pause_visibility: bool,
+    pub manual_hidden: bool,
+    pub show_edit_hud_pill: bool,
+    pub button_x_norm: f32,
+    pub button_y_norm: f32,
+    pub button_opacity: u32,
+    pub menu_opacity: u32,
+    pub button_size_dp: u32,
+    pub compact_menu: bool,
+}
+
+impl Default for FloatingWindowConfig {
+    fn default() -> Self {
+        Self {
+            master_enabled: true,
+            auto_pause_visibility: false,
+            manual_hidden: false,
+            show_edit_hud_pill: true,
+            button_x_norm: 0.025,
+            button_y_norm: 0.24,
+            button_opacity: 88,
+            menu_opacity: 92,
+            button_size_dp: 50,
+            compact_menu: false,
         }
     }
 }
@@ -141,9 +175,14 @@ impl Default for GameConfig {
 pub struct ThemeConfig {
     pub mode: ThemeMode,
     pub accent_hex: String,
+    pub blur_enabled: bool,
+    pub blur_intensity: f32,
+    pub bloom_enabled: bool,
+    pub bloom_intensity: f32,
     pub glow_intensity: f32,
     pub panel_opacity: f32,
     pub animation_intensity: f32,
+    pub reduced_motion: bool,
     pub background_style: String,
 }
 
@@ -151,11 +190,16 @@ impl Default for ThemeConfig {
     fn default() -> Self {
         Self {
             mode: ThemeMode::HeavenlyDarkGlass,
-            accent_hex: "#A78BFA".to_string(),
+            accent_hex: "#9B5CFF".to_string(),
+            blur_enabled: true,
+            blur_intensity: 0.62,
+            bloom_enabled: true,
+            bloom_intensity: 0.72,
             glow_intensity: 0.72,
-            panel_opacity: 0.72,
+            panel_opacity: 0.68,
             animation_intensity: 0.85,
-            background_style: "angelic_moonlight".to_string(),
+            reduced_motion: false,
+            background_style: "angelic_waves".to_string(),
         }
     }
 }
@@ -316,6 +360,7 @@ pub struct AngelicConfig {
     pub general: GeneralConfig,
     pub performance: PerformanceConfig,
     pub game: GameConfig,
+    pub floating_window: FloatingWindowConfig,
     pub theme: ThemeConfig,
     pub account: AccountConfig,
     pub hud_layout: Vec<HudElementLayout>,
@@ -334,6 +379,7 @@ impl Default for AngelicConfig {
             general: GeneralConfig::default(),
             performance: PerformanceConfig::default(),
             game: GameConfig::default(),
+            floating_window: FloatingWindowConfig::default(),
             theme: ThemeConfig::default(),
             account: AccountConfig::default(),
             hud_layout: layout,
@@ -366,7 +412,15 @@ impl AngelicConfig {
         self.game.mod_menu_opacity = self.game.mod_menu_opacity.clamp(50, 100);
         self.game.mod_menu_button_opacity = self.game.mod_menu_button_opacity.clamp(25, 100);
 
-        self.theme.accent_hex = normalize_hex_color(&self.theme.accent_hex, "#A78BFA");
+        self.floating_window.button_x_norm = self.floating_window.button_x_norm.clamp(0.0, 0.95);
+        self.floating_window.button_y_norm = self.floating_window.button_y_norm.clamp(0.0, 0.92);
+        self.floating_window.button_opacity = self.floating_window.button_opacity.clamp(25, 100);
+        self.floating_window.menu_opacity = self.floating_window.menu_opacity.clamp(60, 100);
+        self.floating_window.button_size_dp = self.floating_window.button_size_dp.clamp(40, 72);
+
+        self.theme.accent_hex = normalize_hex_color(&self.theme.accent_hex, "#9B5CFF");
+        self.theme.blur_intensity = self.theme.blur_intensity.clamp(0.0, 1.0);
+        self.theme.bloom_intensity = self.theme.bloom_intensity.clamp(0.0, 1.0);
         self.theme.glow_intensity = self.theme.glow_intensity.clamp(0.0, 1.0);
         self.theme.panel_opacity = self.theme.panel_opacity.clamp(0.35, 0.98);
         self.theme.animation_intensity = self.theme.animation_intensity.clamp(0.0, 1.0);
@@ -477,15 +531,36 @@ mod tests {
         let mut cfg = AngelicConfig::default();
         cfg.theme.accent_hex = "not-a-hex".into();
         cfg.theme.glow_intensity = 9.0;
+        cfg.theme.blur_intensity = 4.0;
+        cfg.theme.bloom_intensity = -1.0;
         cfg.theme.panel_opacity = 0.01;
         cfg.game.mod_menu_opacity = 5;
+        cfg.floating_window.button_x_norm = 2.0;
+        cfg.floating_window.button_size_dp = 10;
         cfg.hud_layout[0].scale = 99.0;
         cfg.validate_and_clamp();
-        assert_eq!(cfg.theme.accent_hex, "#A78BFA");
+        assert_eq!(cfg.theme.accent_hex, "#9B5CFF");
         assert!((cfg.theme.glow_intensity - 1.0).abs() < f32::EPSILON);
+        assert!((cfg.theme.blur_intensity - 1.0).abs() < f32::EPSILON);
+        assert!((cfg.theme.bloom_intensity - 0.0).abs() < f32::EPSILON);
         assert!((cfg.theme.panel_opacity - 0.35).abs() < f32::EPSILON);
         assert_eq!(cfg.game.mod_menu_opacity, 50);
+        assert!((cfg.floating_window.button_x_norm - 0.95).abs() < f32::EPSILON);
+        assert_eq!(cfg.floating_window.button_size_dp, 40);
         assert!((cfg.hud_layout[0].scale - 2.2).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn deserializes_v1_config_with_v21_defaults() {
+        let legacy = r##"{"schema_version":1,"general":{"language":"en"},"theme":{"accent_hex":"#C4B5FD"}}"##;
+        let mut cfg: AngelicConfig = serde_json::from_str(legacy).unwrap();
+        cfg.validate_and_clamp();
+        assert_eq!(cfg.theme.accent_hex, "#C4B5FD");
+        assert!(cfg.theme.blur_enabled);
+        assert!(cfg.theme.bloom_enabled);
+        assert!(cfg.floating_window.master_enabled);
+        assert!(!cfg.floating_window.manual_hidden);
+        assert!(!cfg.performance.low_performance_mode);
     }
 
     #[test]

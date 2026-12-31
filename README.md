@@ -46,12 +46,13 @@ Powered by a hybrid **Rust core (`libangelic_core.so`) + Kotlin / Jetpack Compos
 - **Native Mod Loader & Catalog:** Load compatible ARM64 `.so` mods via `preloader`, browse the community package catalog, and toggle inbuilt utility mods (`FPS`, `CPS`, `Zoom`, `Auto Sprint`, `Snaplook`, `Gyro`, `Virtual Cursor`, `More Buttons`, `Hotbar Slot`, and `:pojav_controls`).
 - **Xbox / Microsoft Account Support:** Sign in and manage accounts through preserved authentication helpers without bypassing official checks.
 
-### Client Interface & Customization
-- **Heavenly Dark Glass UI (Landscape):** Custom dark glassmorphism Jetpack Compose launcher with desktop-style rail navigation, two-panel Settings (`General`, `Performance`, `Game`, `Theme`, `Account`, `About`), Home dashboard, and optional Light theme.
-- **Animated Opening Splash:** Winged ANGELIC emblem reveal, pulsing halo ring, drifting feather and starlight particles, wordmark sheen sweep, tap-to-skip, and Performance Mode respect.
-- **Flarial-Style In-World HUD Editor:** Customize overlays live *inside* a Minecraft world (`EDIT HUD` pill or Mod Menu → HUD Editor) with touch drag-and-drop, alignment grid, scaling, opacity, color swatches, visibility toggles, Reset, and Done saved directly to Rust config.
-- **Real In-Game Overlays:** ANGELIC Watermark, Custom Crosshair (`cross`, `dot`, `halo`, `diamond`), Session Timer, and live `/proc/meminfo` RAM telemetry rendered over Minecraft via `TYPE_APPLICATION_PANEL`.
-- **Searchable Module Library:** 9 categories (`Combat`, `Movement`, `Player`, `Render`, `World`, `Utility`, `HUD`, `Performance`, `Misc`), favorites, settings, compatibility badges, reset controls, and import/export.
+### Client Interface & Customization (v2.1.0)
+- **Obsidian-Violet Dark Glass UI (Responsive Landscape + Portrait):** Redesigned Jetpack Compose launcher with celestial winged-`A` halo branding, hero banner, Quick Launch orb card, Client Status ring, bottom changelog viewer, 7-tab navigation (`Home`, `Modules`, `HUD Editor`, `Profiles`, `Tools`, `Settings`, `About`), and 7-category Settings built to avoid clipping on compact landscape phones (including LAVA devices).
+- **Persistent Glass Blur & Bloom:** Mounted hardware `RenderEffect` blur (API 31+) with frosted gradient fallback (API 28–30) outside the navigation `Crossfade` so blur never resets across screens, complete with Blur/Bloom ON/OFF, intensity sliders, Transparency, and Low Performance Mode.
+- **6-Stage Opening Animation & Adaptive Icon:** Midnight-black → violet glow → winged-`A` materialize → lavender light sweep → `ANGELIC / BEDROCK CLIENT` reveal (honoring Reduced Motion) plus matching square/round adaptive launcher icons.
+- **Repaired In-World HUD Editor:** Unified `IDLE` / `EDITING` state machine inside a Minecraft world (`EDIT HUD` pill or Floating Menu → HUD Editor) with element selector strip, Undo/Redo, Cancel revert, Save, Done, Reset, Reset All, draggable Crosshair + Center, and live `FPS`/`CPS` position sync — zero stuck overlays or menu-reopen glitches.
+- **Floating-Window Visibility System:** Dark-glass violet draggable button with saved normalized coordinates, Master ON/OFF, Auto-Pause Visibility (via real `PreloaderInput.isPauseMenuOpen()`), Manual Hide/Show (and in-menu **Hide Button**), and `Show EDIT HUD Pill` toggle.
+- **Searchable Module Library & Launcher Tools Hub:** 9 module categories with favorites, settings, compatibility badges, and a dedicated **Tools** tab for Versions, Worlds & Packs, Packages, Accounts, Native Mods, Updates, Engine Settings, and Crash Logs.
 - **Profile Manager:** Create, rename, duplicate, delete, activate, set default, auto-save, backup-restore, and import/export validated JSON profiles.
 
 ### Stability, Rust Engine & Crash Diagnostics

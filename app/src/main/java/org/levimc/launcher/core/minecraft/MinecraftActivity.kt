@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.res.AssetManager
+import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
 import android.provider.OpenableColumns
@@ -528,6 +529,11 @@ class MinecraftActivity : MainActivity(), PojavControlsHost {
             overlayManager?.releaseKeybinds()
         }
         super.onWindowFocusChanged(hasFocus)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        overlayManager?.onConfigurationChanged()
     }
 
     override fun onDestroy() {

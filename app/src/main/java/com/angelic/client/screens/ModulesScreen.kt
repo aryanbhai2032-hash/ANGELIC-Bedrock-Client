@@ -62,18 +62,22 @@ fun ModulesScreen(
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Column {
-                Text("Modules", color = p.textPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Modules", color = p.textPrimary, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 Text(
                     "${snapshot.activeModulesCount} active  •  ${snapshot.totalModulesCount} registered",
                     color = p.textSecondary,
-                    fontSize = 12.sp
+                    fontSize = 11.5.sp,
+                    maxLines = 1
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GlassChip(label = "Native .so Mods", selected = false, onClick = onOpenModsManager)
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                GlassChip(label = "Native Mods", selected = false, onClick = onOpenModsManager)
                 GlassChip(label = "Packs", selected = false, onClick = onOpenContent)
             }
         }
@@ -276,7 +280,10 @@ private fun ModuleSettingRow(
             "choice" -> {
                 val sel = (current as? String) ?: spec.choices.firstOrNull().orEmpty()
                 Text(spec.label, color = p.textPrimary, fontSize = 13.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     spec.choices.forEach { choice ->
                         GlassChip(
                             label = choice.replaceFirstChar { it.uppercase() },
@@ -290,7 +297,10 @@ private fun ModuleSettingRow(
                 val swatches = listOf("#E9D5FF", "#A78BFA", "#FFFFFF", "#6EE7B7", "#7DD3FC", "#FCD34D", "#FCA5A5")
                 val curHex = (current as? String) ?: "#E9D5FF"
                 Text(spec.label, color = p.textPrimary, fontSize = 13.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     swatches.forEach { hex ->
                         val col = parseHexColor(hex)
                         Box(

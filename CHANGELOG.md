@@ -1,5 +1,29 @@
 # Changelog
 
+## [2.1.0] - 2026-12-31
+
+### Added
+- **Complete Obsidian-Violet Dark Glass Redesign:** Rebuilt the launcher UI around a midnight-black and neon-violet glass identity featuring the celestial winged-`A` halo emblem, winged voxel hero banner, glowing `Launch Game` card with orbiting grass block orb, live Client Status check ring, 4 quick-shortcut feature cards, bottom changelog banner with interactive viewer, and 7-tab navigation (`Home`, `Modules`, `HUD Editor`, `Profiles`, `Tools`, `Settings`, `About`).
+- **Launcher Tools Hub (`LauncherToolsScreen`):** Dedicated responsive grid organizing real preserved tools (`Versions & APKs`, `Worlds & Packs`, `Packages`, `Accounts`, `Native Mods`, `Check Updates`, `Engine Settings`, `Save Crash Log`).
+- **Persistent Glass Blur & Bloom System:** Mounted `AngelicPersistentBackdrop` above the navigation `Crossfade` so hardware `RenderEffect` blur (API 31+) and frosted fallback gradients (API 28–30) never reset across tabs, dialogs, categories, or back navigation, with user controls for Blur ON/OFF & intensity, Bloom ON/OFF & intensity, Transparency, and Low Performance Mode.
+- **Floating-Window Visibility Management (`FloatingWindowConfig`):** Added Master ON/OFF, Auto-Pause Visibility (using real `PreloaderInput.isPauseMenuOpen()`), Manual Hide/Show (including an in-menu `Hide Button` action), `Show EDIT HUD Pill` toggle, button size/opacity sliders, and normalized `(x, y)` position persistence in both `InbuiltModManager` and Rust core (`angelic-config` v2.1.0).
+- **7-Category Settings Screen:** Expanded Settings into `General`, `Performance`, `Floating Window`, `HUD Editor`, `Appearance`, `Animations`, and `Advanced` with independent scrolling and responsive widths for compact landscape phones (including LAVA devices).
+- **New 6-Stage Opening Animation & Adaptive Icon:** Replaced startup splash with midnight-black → violet glow → winged-`A` materialize → lavender light sweep → `ANGELIC / BEDROCK CLIENT` → fade sequence (obeying reduced-motion & Low Performance Mode) and generated square/round adaptive launcher icons.
+
+### Fixed
+- **HUD Editor Repair (Root Causes Eliminated):**
+  - Removed dual conflicting editor activation between `ModMenuOverlay`'s legacy `hud_editor_tools` bar and `AngelicInGameOverlays`; tapping `HUD Editor` now cleanly hides the floating menu and opens the single unified in-world editor.
+  - Fixed `ModMenuOverlay.restoreLastSection()` reopening directly into `HUD_EDITOR` after closing the menu; `activeSection` now always resets to `MODULES` on hide/exit.
+  - Added an explicit `IDLE` / `EDITING` state machine with pre-edit layout snapshot (`Cancel` reverts cleanly), Undo/Redo stacks, per-element Reset, Reset All, Save, and Done that synchronously tears down editor overlays with zero stuck state.
+  - Added scrollable element selector chips and toolbar rows so every element (`Watermark`, `FPS Counter`, `CPS Counter`, `Session Timer`, `RAM Telemetry`, draggable `Crosshair` + `Center`) is selectable and editable on compact landscape screens, syncing `FPS`/`CPS` back to `InbuiltModManager`.
+- **Floating Button Drag Persistence & Race Fix:** Fixed `ModMenuButton` losing dragged position on restart, replaced plain white square styling with an obsidian-violet dark-glass emblem button, made main-thread `hide()` synchronous to prevent duplicate/dropped overlays, and added `onConfigurationChanged()` repositioning on rotation/DPI changes.
+- **Compact Phone Clipping Fixes:** Adjusted sidebar rail (`150/178/198 dp`), Settings left-pane widths (`158/192/226 dp`), drill-down mode (`< 500 dp`), and scrollable header/choice/color rows across `ModulesScreen` and `ProfilesScreen`.
+
+### Changed
+- Defaulted in-game `ModMenuTheme` (`amethyst`) and `ModMenuPreferences` to the ANGELIC obsidian-violet dark-glass palette (`#0C0818` / `#9B5CFF` / `#E2D4FF`).
+- Updated Rust workspace version to `2.1.0` with backward-compatible serde defaults verified by unit tests (`deserializes_v1_config_with_v21_defaults`).
+- Updated `docs/FEATURE_COMPARISON.md`, `docs/COMPATIBILITY.md`, and `README.md` for `v2.1.0`.
+
 ## [v.1.1.1] - 2026-12-28
 
 ### Changed
