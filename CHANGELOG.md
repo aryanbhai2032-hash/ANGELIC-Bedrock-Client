@@ -3,6 +3,7 @@
 ## [2.7] - 2026-12-31
 
 ### Fixed
+- **Settings, Modules, Favorites & HUD Persistence Across Restarts:** Replaced the unconditional one-way startup/launch overwrite (`AngelicSync.syncSnapshotToLauncher`) with `AngelicSyncPolicy` + bidirectional non-clobbering sync: seeds once on a genuine fresh install only, imports saved launcher/in-game prefs back into Rust on restarts and `onResume()`, applies per-field / per-key delta updates (toggling `Enable Client` no longer wipes modules), normalizes inbuilt favorites to `inbuilt:<id>`, keeps `pause_menu_only` and `floating_auto_pause_visibility` in sync, switches discrete `InbuiltModManager` and `ModMenuPreferences` writes to synchronous `.commit()`, serializes background Rust write-backs, and stops `AngelicInGameOverlays` from clobbering unchanged `FPS`/`CPS` positions.
 - **Module HUD Editor Restored:** Re-enabled `setHudEditorMode(true)` on all `BaseOverlayButton` overlays (`Auto Sprint`, `Virtual Cursor`, `Hotbar Slot 1–9`, `Hide HUD`, `Zoom`, `Snaplook`, `Camera Perspective`, `Quick Drop`), `FpsDisplayOverlay`, `CpsDisplayOverlay`, and `HudOverlay` so every in-game module button can be selected, dragged, resized (`20–100 dp`), reset, canceled (with snapshot revert), and saved.
 - **HUD Editor Open Crash Fixed (`NullPointerException`):** Kept `ModMenuOverlay` open while it hosts the compact draggable `hud_editor_tools` bar via `FloatingOverlayPolicy.shouldCloseFloatingMenu(showAccessIcon, manualHidden, editingModuleHud)`, and captured `rootToFade` in `ModMenuOverlay.hide()` so synchronous `performHide.run()` never calls `overlayView.animate()` on `null`.
 - **Paused-Screen Module Editing:** Added `FloatingOverlayPolicy.shouldShowLegacyModuleOverlay(...)` so module overlays stay visible and draggable during Module HUD Editor mode even while Minecraft is paused, hiding only when the separate ANGELIC **Widgets** editor owns touch input.
@@ -12,7 +13,7 @@
 ### Changed
 - Added a **`Widgets`** switcher inside `hud_editor_tools` to jump directly into the ANGELIC widget editor (`Clock`, `Compass`, `Session`, `RAM`, `Crosshair`, and optional branding overlays).
 - Replaced the hardcoded `Bedrock • v2.0.0` label in `overlay_mod_menu.xml` with dynamic `BuildConfig.VERSION_NAME` and compacted sidebar nav item heights so `Hide Menu` fits on shorter landscape screens.
-- Verified with **`354/354`** passing Android unit tests (`FloatingOverlayPolicyTest`: `6/6`) and **`15/15`** passing Rust workspace tests.
+- Verified with **`361/361`** passing Android unit tests (`FloatingOverlayPolicyTest`: `6/6`, `AngelicSyncPolicyTest`: `7/7`) and **`16/16`** passing Rust workspace tests.
 
 ## [2.1.3] - 2026-12-31
 

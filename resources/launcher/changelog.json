@@ -1,11 +1,14 @@
 {
   "schemaVersion": 1,
   "headline": "ANGELIC V2.7",
-  "summary": "Restored dragging and resizing for all in-game module HUDs (Auto Sprint, FPS, CPS, Cursor, Hotbar 1-9, Hide HUD, Zoom, Snaplook), fixed the HUD Editor open crash (ModMenuOverlay.hide NPE), staggered default positions, and added a Widgets switcher.",
+  "summary": "Fixed settings, module toggles, favorites, and HUD layouts resetting on restart with bidirectional non-clobbering sync, restored dragging/resizing for all in-game module HUDs, fixed the HUD Editor open crash (ModMenuOverlay.hide NPE), staggered defaults, and added a Widgets switcher.",
   "sections": [
     {
-      "title": "V2.7 - Module HUD Editor Fix & Crash Fix",
+      "title": "V2.7 - Persistence Fix, Module HUD Editor & Crash Fix",
       "items": [
+        {
+          "text": "Fixed settings, module toggles, favorites, menu appearance, and HUD positions resetting on client restart or Minecraft relaunch with bidirectional non-clobbering sync and synchronous .commit() persistence."
+        },
         {
           "text": "Restored real drag, select, resize (20-100 dp), Reset, Cancel snapshot revert, and Save for all module overlays (Auto Sprint, FPS, CPS, Cursor, Hotbar 1-9, Hide HUD, Zoom, Snaplook, Quick Drop, Camera Perspective)."
         },
