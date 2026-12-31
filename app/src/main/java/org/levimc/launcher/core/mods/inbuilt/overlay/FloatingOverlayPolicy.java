@@ -58,4 +58,25 @@ public final class FloatingOverlayPolicy {
     ) {
         return isHudScreenOpen || isPauseMenuOpen;
     }
+
+    /**
+     * Module overlays (Auto Sprint, Cursor, Hotbar 1-9, FPS, CPS, etc.) must remain visible
+     * and draggable during Module HUD Editor mode (even when Minecraft is paused), and stay
+     * hidden only while the separate ANGELIC widget editor owns touch input.
+     */
+    public static boolean shouldShowLegacyModuleOverlay(
+            boolean hudEditorMode,
+            boolean angelicWidgetEditorActive,
+            boolean hideLauncherOverlays,
+            boolean showGameOverlays,
+            boolean showEverywhere
+    ) {
+        if (angelicWidgetEditorActive) {
+            return false;
+        }
+        if (hudEditorMode) {
+            return true;
+        }
+        return !hideLauncherOverlays && (showGameOverlays || showEverywhere);
+    }
 }

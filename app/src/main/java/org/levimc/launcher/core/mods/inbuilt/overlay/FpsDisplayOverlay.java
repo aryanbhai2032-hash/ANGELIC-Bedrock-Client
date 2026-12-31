@@ -199,11 +199,56 @@ public class FpsDisplayOverlay {
     }
 
     private boolean isHudEditorMode = false;
+    private boolean isHudEditorSelected = false;
+    private android.graphics.drawable.Drawable originalBackground;
+    private boolean originalBackgroundCaptured = false;
     
     public void setHudEditorMode(boolean active) {
         this.isHudEditorMode = active;
-        if (overlayView != null) {
-            overlayView.setBackgroundColor(active ? 0x44FFFFFF : android.graphics.Color.TRANSPARENT);
+        if (!active) {
+            isHudEditorSelected = false;
+        }
+        refreshHudEditorBackground();
+    }
+
+    public void setHudEditorSelected(boolean selected) {
+        this.isHudEditorSelected = selected;
+        refreshHudEditorBackground();
+    }
+
+    public int getCurrentX() {
+        if (wmParams != null) return wmParams.x;
+        if (overlayView != null && overlayView.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+            return ((FrameLayout.LayoutParams) overlayView.getLayoutParams()).leftMargin;
+        }
+        return InbuiltModManager.getInstance(activity).getOverlayPositionX(ModIds.FPS_DISPLAY, 0);
+    }
+
+    public int getCurrentY() {
+        if (wmParams != null) return wmParams.y;
+        if (overlayView != null && overlayView.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+            return ((FrameLayout.LayoutParams) overlayView.getLayoutParams()).topMargin;
+        }
+        return InbuiltModManager.getInstance(activity).getOverlayPositionY(ModIds.FPS_DISPLAY, 0);
+    }
+
+    private void refreshHudEditorBackground() {
+        if (overlayView == null) return;
+        if (!originalBackgroundCaptured) {
+            originalBackground = overlayView.getBackground();
+            originalBackgroundCaptured = true;
+        }
+        if (isHudEditorMode) {
+            android.graphics.drawable.GradientDrawable box = new android.graphics.drawable.GradientDrawable();
+            float density = activity.getResources().getDisplayMetrics().density;
+            box.setCornerRadius(8f * density);
+            box.setColor(isHudEditorSelected ? 0x669B5CFF : 0x550C0818);
+            box.setStroke(Math.max(1, (int) ((isHudEditorSelected ? 2f : 1f) * density)),
+                    isHudEditorSelected ? 0xFFE2D4FF : 0xAAFFFFFF);
+            overlayView.setBackground(box);
+        } else {
+            overlayView.setBackground(originalBackground);
+            applyOpacity();
         }
     }
 
