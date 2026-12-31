@@ -39,7 +39,10 @@ data class AngelicConfig(
 
 data class GeneralConfig(
     @SerializedName("client_enabled") val clientEnabled: Boolean = true,
-    @SerializedName("show_watermark") val showWatermark: Boolean = true,
+    @SerializedName("show_watermark") val showWatermark: Boolean = false,
+    @SerializedName("show_logo_overlay") val showLogoOverlay: Boolean = false,
+    @SerializedName("show_branding_badge") val showBrandingBadge: Boolean = false,
+    @SerializedName("branding_migrated_v211") val brandingMigratedV211: Boolean = true,
     @SerializedName("notification_toasts") val notificationToasts: Boolean = true,
     @SerializedName("start_on_minecraft") val startOnMinecraft: Boolean = true,
     val language: String = "en",
@@ -72,7 +75,7 @@ data class FloatingWindowConfig(
     @SerializedName("master_enabled") val masterEnabled: Boolean = true,
     @SerializedName("auto_pause_visibility") val autoPauseVisibility: Boolean = false,
     @SerializedName("manual_hidden") val manualHidden: Boolean = false,
-    @SerializedName("show_edit_hud_pill") val showEditHudPill: Boolean = true,
+    @SerializedName("show_edit_hud_pill") val showEditHudPill: Boolean = false,
     @SerializedName("button_x_norm") val buttonXNorm: Float = 0.025f,
     @SerializedName("button_y_norm") val buttonYNorm: Float = 0.24f,
     @SerializedName("button_opacity") val buttonOpacity: Int = 88,

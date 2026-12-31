@@ -566,7 +566,7 @@ fn builtin_definitions() -> Vec<ModuleDefinition> {
             compatibility: CompatibilityStatus::Supported,
             compatibility_note: "Pure ANGELIC overlay panel.".into(),
             backend: "angelic_overlay".into(),
-            default_enabled: true,
+            default_enabled: false,
             settings: vec![],
         },
         ModuleDefinition {

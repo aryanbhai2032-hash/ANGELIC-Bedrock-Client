@@ -236,7 +236,7 @@ public class InbuiltModManager {
     }
 
     public boolean isFloatingShowEditHudPill() {
-        return prefs.getBoolean(KEY_FLOATING_EDIT_HUD_PILL, true);
+        return prefs.getBoolean(KEY_FLOATING_EDIT_HUD_PILL, false);
     }
 
     public void setFloatingShowEditHudPill(boolean enabled) {

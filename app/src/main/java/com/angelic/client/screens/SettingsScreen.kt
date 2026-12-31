@@ -274,9 +274,6 @@ private fun SettingsDetailContent(
                 ToggleSettingRow("Enable Client", "Master ANGELIC overlays & modules switch.", Icons.Rounded.Verified, cfg.general.clientEnabled) {
                     onUpdateConfig(cfg.copy(general = cfg.general.copy(clientEnabled = it)))
                 }
-                ToggleSettingRow("Show Watermark", "Display the ANGELIC emblem badge in-game.", Icons.Rounded.AutoAwesome, cfg.general.showWatermark) {
-                    onUpdateConfig(cfg.copy(general = cfg.general.copy(showWatermark = it)))
-                }
                 ToggleSettingRow("Notification Toasts", "Show client toggle & status notices.", Icons.Rounded.Notifications, cfg.general.notificationToasts) {
                     onUpdateConfig(cfg.copy(general = cfg.general.copy(notificationToasts = it)))
                 }
@@ -297,6 +294,43 @@ private fun SettingsDetailContent(
                     selectedKey = cfg.general.startupBehavior,
                     options = listOf("home" to "Home", "last_tab" to "Last Visited", "quick_launch" to "Quick Launch")
                 ) { onUpdateConfig(cfg.copy(general = cfg.general.copy(startupBehavior = it))) }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "In-Game Appearance",
+                    color = p.accentBright,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.4.sp
+                )
+                Text(
+                    "All in-game ANGELIC branding overlays are off by default.",
+                    color = p.textMuted,
+                    fontSize = 10.5.sp
+                )
+                ToggleSettingRow(
+                    "Show ANGELIC Watermark",
+                    "Display the text-only ANGELIC watermark in-game.",
+                    Icons.Rounded.AutoAwesome,
+                    cfg.general.showWatermark
+                ) {
+                    onUpdateConfig(cfg.copy(general = cfg.general.copy(showWatermark = it)))
+                }
+                ToggleSettingRow(
+                    "Show ANGELIC Logo",
+                    "Display the circular ANGELIC emblem overlay in-game.",
+                    Icons.Rounded.Shield,
+                    cfg.general.showLogoOverlay
+                ) {
+                    onUpdateConfig(cfg.copy(general = cfg.general.copy(showLogoOverlay = it)))
+                }
+                ToggleSettingRow(
+                    "Show Floating Branding Badge",
+                    "Display the compact ANGELIC CLIENT branding badge in-game.",
+                    Icons.Rounded.Label,
+                    cfg.general.showBrandingBadge
+                ) {
+                    onUpdateConfig(cfg.copy(general = cfg.general.copy(showBrandingBadge = it)))
+                }
             }
 
             "performance" -> {
