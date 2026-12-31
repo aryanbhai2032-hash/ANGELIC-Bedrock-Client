@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.1.3] - 2026-12-31
+
+### Fixed
+- **Automatic `EDIT HUD` Pill Completely Removed:** Deleted `editPillView`, `attachOrUpdateEditPill()`, and all automatic top-center `EDIT HUD` pill injection from `AngelicInGameOverlays.kt`. Updated `FloatingOverlayPolicy.shouldShowEditHudPill(...)` to always return `false`, defaulted `show_edit_hud_pill` to `false` in Rust and `InbuiltModManager`, and removed `(or the EDIT HUD pill)` from `HudEditorScreen`. HUD Editor now opens only when explicitly selected via the floating menu inside a Minecraft world.
+- **In-Game Branding Overlays OFF by Default:** Set `show_watermark`, `show_logo_overlay`, and `show_branding_badge` to `false` by default in `GeneralConfig` (Rust + Kotlin), disabled `angelic_watermark` default in `angelic-modules` and `default_hud_layout()`, and added a one-time `branding_migrated_v211` migration preserving HUD layouts, profiles, modules, and all existing Floating Window preferences.
+- **Independent Branding Controls (`Settings → General → In-Game Appearance`):** Added independent `Show ANGELIC Watermark` (text-only), `Show ANGELIC Logo` (circular emblem), and `Show Floating Branding Badge` (`ANGELIC CLIENT` badge) toggles with live refresh via `AngelicSync`. Preserved the `Floating Window` settings block untouched.
+
+### Changed
+- Updated GitHub repository README header logo (`assets/branding/angelic_logo.png`) to the transparent circular `ANGELIC CLIENT` emblem.
+- Rebuilt 16 KB-aligned `arm64-v8a` `libangelic_core.so` (`15/15` Rust tests, `352/352` Android unit tests passing).
+
 ## [2.1.2] - 2026-12-31
 
 ### Fixed
