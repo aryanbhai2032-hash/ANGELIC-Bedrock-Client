@@ -26,6 +26,10 @@ final class OverlayBounds {
     private OverlayBounds() {
     }
 
+    /**
+     * Allows HUD controls to move freely across the full display area (0..parentWidth-width,
+     * 0..parentHeight-height) without hidden status-bar, nav-bar, or cutout inset barriers.
+     */
     static Position clampPosition(Activity activity, View view, int x, int y) {
         return clampPosition(activity, x, y, resolveViewWidth(view), resolveViewHeight(view));
     }
@@ -33,14 +37,49 @@ final class OverlayBounds {
     static Position clampPosition(Activity activity, int x, int y, int width, int height) {
         int parentWidth = resolveParentWidth(activity);
         int parentHeight = resolveParentHeight(activity);
-        Rect safe = resolveSafeInsets(activity);
+        return clampWithinBounds(x, y, width, height, parentWidth, parentHeight);
+    }
+
+    static Position clampWithinBounds(int x, int y, int width, int height, int parentWidth, int parentHeight) {
+        int safeParentW = Math.max(1, parentWidth);
+        int safeParentH = Math.max(1, parentHeight);
         int safeWidth = Math.max(1, width);
         int safeHeight = Math.max(1, height);
+        int maxX = Math.max(0, safeParentW - safeWidth);
+        int maxY = Math.max(0, safeParentH - safeHeight);
+        return new Position(clamp(x, 0, maxX), clamp(y, 0, maxY));
+    }
+
+    /**
+     * Safe-inset clamping retained for non-gameplay chrome (such as the HUD editor toolbar)
+     * so controls stay clear of display cutouts when auto-positioned.
+     */
+    static Position clampSafePosition(Activity activity, View view, int x, int y) {
+        int parentWidth = resolveParentWidth(activity);
+        int parentHeight = resolveParentHeight(activity);
+        Rect safe = resolveSafeInsets(activity);
+        int safeWidth = Math.max(1, resolveViewWidth(view));
+        int safeHeight = Math.max(1, resolveViewHeight(view));
         int minX = Math.max(0, safe.left);
         int minY = Math.max(0, safe.top);
         int maxX = Math.max(minX, parentWidth - safe.right - safeWidth);
         int maxY = Math.max(minY, parentHeight - safe.bottom - safeHeight);
         return new Position(clamp(x, minX, maxX), clamp(y, minY, maxY));
+    }
+
+    /**
+     * Configures WindowManager.LayoutParams so Android allows the overlay window to draw
+     * edge-to-edge across camera cutouts and hidden system bar regions.
+     */
+    static void allowEdgeToEdgeCutout(WindowManager.LayoutParams params) {
+        if (params == null) return;
+        params.flags |= WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        }
     }
 
     static Rect resolveSafeInsets(Activity activity) {
@@ -51,7 +90,7 @@ final class OverlayBounds {
                 WindowManager wm = activity.getWindowManager();
                 if (wm != null) {
                     WindowMetrics metrics = wm.getCurrentWindowMetrics();
-                    Insets insets = metrics.getWindowInsets().getInsetsIgnoringVisibility(
+                    Insets insets = metrics.getWindowInsets().getInsets(
                             WindowInsets.Type.displayCutout() | WindowInsets.Type.systemBars());
                     out.set(insets.left, insets.top, insets.right, insets.bottom);
                     return out;

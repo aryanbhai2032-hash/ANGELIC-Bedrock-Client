@@ -158,6 +158,7 @@ public abstract class BaseOverlayButton {
                 PixelFormat.TRANSLUCENT
             );
             wmParams.gravity = Gravity.TOP | Gravity.START;
+            OverlayBounds.allowEdgeToEdgeCutout(wmParams);
             OverlayBounds.Position position = OverlayBounds.clampPosition(
                 activity, startX, startY, buttonWidth, buttonHeight);
             wmParams.x = position.x;

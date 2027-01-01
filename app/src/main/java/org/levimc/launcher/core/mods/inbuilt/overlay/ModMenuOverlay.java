@@ -1017,9 +1017,9 @@ public class ModMenuOverlay {
         final View editorRoot = overlayView;
         if (editorRoot != null) editorRoot.post(() -> {
             if (overlayView != editorRoot || hudEditorTools == null || hudEditorTools.getVisibility() != View.VISIBLE) return;
-            OverlayBounds.Position rightEdge = OverlayBounds.clampPosition(
+            OverlayBounds.Position rightEdge = OverlayBounds.clampSafePosition(
                     activity, editorRoot, Integer.MAX_VALUE, 0);
-            moveHudEditorTools(rightEdge.x / 2, 0);
+            moveHudEditorTools(rightEdge.x / 2, rightEdge.y);
         });
         InbuiltOverlayManager overlayManager = InbuiltOverlayManager.getInstance();
         if (overlayManager != null) {

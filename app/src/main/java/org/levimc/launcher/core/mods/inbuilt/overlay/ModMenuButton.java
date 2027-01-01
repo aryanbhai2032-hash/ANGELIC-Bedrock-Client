@@ -110,10 +110,7 @@ public class ModMenuButton {
                     | WindowManager.LayoutParams.FLAG_SPLIT_TOUCH,
                 PixelFormat.TRANSLUCENT
             );
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
-                wmParams.layoutInDisplayCutoutMode =
-                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
-            }
+            OverlayBounds.allowEdgeToEdgeCutout(wmParams);
             wmParams.gravity = Gravity.TOP | Gravity.START;
             wmParams.x = pos[0];
             wmParams.y = pos[1];
@@ -187,8 +184,8 @@ public class ModMenuButton {
     private void saveNormalizedPosition(int xPx, int yPx) {
         int w = currentScreenWidth();
         int h = currentScreenHeight();
-        float xNorm = Math.max(0f, Math.min(0.95f, xPx / (float) w));
-        float yNorm = Math.max(0f, Math.min(0.92f, yPx / (float) h));
+        float xNorm = Math.max(0f, Math.min(1.0f, xPx / (float) w));
+        float yNorm = Math.max(0f, Math.min(1.0f, yPx / (float) h));
         InbuiltModManager manager = InbuiltModManager.getInstance(activity);
         manager.setFloatingButtonNormalizedPos(xNorm, yNorm);
         manager.setOverlayPosition("mod_menu", xPx, yPx);

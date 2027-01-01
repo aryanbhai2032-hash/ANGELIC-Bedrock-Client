@@ -475,8 +475,8 @@ impl AngelicConfig {
         self.game.mod_menu_opacity = self.game.mod_menu_opacity.clamp(50, 100);
         self.game.mod_menu_button_opacity = self.game.mod_menu_button_opacity.clamp(25, 100);
 
-        self.floating_window.button_x_norm = self.floating_window.button_x_norm.clamp(0.0, 0.95);
-        self.floating_window.button_y_norm = self.floating_window.button_y_norm.clamp(0.0, 0.92);
+        self.floating_window.button_x_norm = self.floating_window.button_x_norm.clamp(0.0, 1.0);
+        self.floating_window.button_y_norm = self.floating_window.button_y_norm.clamp(0.0, 1.0);
         self.floating_window.button_opacity = self.floating_window.button_opacity.clamp(25, 100);
         self.floating_window.menu_opacity = self.floating_window.menu_opacity.clamp(60, 100);
         self.floating_window.button_size_dp = self.floating_window.button_size_dp.clamp(40, 72);
@@ -639,7 +639,7 @@ mod tests {
         assert_eq!(cfg.theme.orb_size_dp, 84);
         assert_eq!(cfg.theme.orb_opacity, 25);
         assert_eq!(cfg.game.mod_menu_opacity, 50);
-        assert!((cfg.floating_window.button_x_norm - 0.95).abs() < f32::EPSILON);
+        assert!((cfg.floating_window.button_x_norm - 1.0).abs() < f32::EPSILON);
         assert_eq!(cfg.floating_window.button_size_dp, 40);
         assert!((cfg.hud_layout[0].scale - 2.2).abs() < f32::EPSILON);
     }
