@@ -98,6 +98,7 @@ public class FpsDisplayOverlay {
                 PixelFormat.TRANSLUCENT
             );
             wmParams.gravity = Gravity.TOP | Gravity.START;
+            OverlayBounds.allowEdgeToEdgeCutout(wmParams);
             wmParams.x = startX;
             wmParams.y = startY;
             wmParams.token = activity.getWindow().getDecorView().getWindowToken();

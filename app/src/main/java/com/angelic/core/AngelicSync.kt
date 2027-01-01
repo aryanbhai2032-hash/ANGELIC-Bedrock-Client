@@ -648,8 +648,8 @@ object AngelicSync {
                         "cps_display" -> ModIds.CPS_DISPLAY
                         else -> return@map el
                     }
-                    val nextX = if (imm.hasOverlayPosition(nativeId)) (imm.getOverlayPositionX(nativeId, (el.x * sw).toInt()) / sw).coerceIn(0f, 0.96f) else el.x
-                    val nextY = if (imm.hasOverlayPosition(nativeId)) (imm.getOverlayPositionY(nativeId, (el.y * sh).toInt()) / sh).coerceIn(0f, 0.94f) else el.y
+                    val nextX = if (imm.hasOverlayPosition(nativeId)) (imm.getOverlayPositionX(nativeId, (el.x * sw).toInt()) / sw).coerceIn(0f, 0.99f) else el.x
+                    val nextY = if (imm.hasOverlayPosition(nativeId)) (imm.getOverlayPositionY(nativeId, (el.y * sh).toInt()) / sh).coerceIn(0f, 0.99f) else el.y
                     val nextOp = if (imm.hasOverlayOpacity(nativeId)) (imm.getOverlayOpacity(nativeId) / 100f).coerceIn(0.2f, 1f) else el.opacity
                     val nextEn = if (imm.hasInbuiltModEnabled(nativeId)) imm.resolveInbuiltModEnabled(nativeId, el.enabled) else el.enabled
                     if (nextEn != el.enabled || kotlin.math.abs(nextX - el.x) > 0.002f || kotlin.math.abs(nextY - el.y) > 0.002f || kotlin.math.abs(nextOp - el.opacity) > 0.005f) {

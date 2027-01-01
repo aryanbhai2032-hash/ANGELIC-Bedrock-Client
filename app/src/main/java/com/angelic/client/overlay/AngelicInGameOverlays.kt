@@ -861,15 +861,15 @@ class AngelicInGameOverlays(private val activity: Activity) : SensorEventListene
                         if (el.id == "custom_crosshair") {
                             updateLayoutById(el.id) { cur ->
                                 cur.copy(
-                                    x = ((nx + vw / 2f) / screenW.toFloat()).coerceIn(0.05f, 0.95f),
-                                    y = ((ny + vh / 2f) / screenH.toFloat()).coerceIn(0.05f, 0.95f)
+                                    x = ((nx + vw / 2f) / screenW.toFloat()).coerceIn(0f, 1f),
+                                    y = ((ny + vh / 2f) / screenH.toFloat()).coerceIn(0f, 1f)
                                 )
                             }
                         } else {
                             updateLayoutById(el.id) { cur ->
                                 cur.copy(
-                                    x = (nx.toFloat() / screenW.toFloat()).coerceIn(0f, 0.92f),
-                                    y = (ny.toFloat() / screenH.toFloat()).coerceIn(0f, 0.90f)
+                                    x = (nx.toFloat() / screenW.toFloat()).coerceIn(0f, 0.99f),
+                                    y = (ny.toFloat() / screenH.toFloat()).coerceIn(0f, 0.99f)
                                 )
                             }
                         }
@@ -989,12 +989,15 @@ class AngelicInGameOverlays(private val activity: Activity) : SensorEventListene
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_PANEL,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
             token = activity.window.decorView.windowToken
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             }
         }
@@ -1152,6 +1155,14 @@ class AngelicInGameOverlays(private val activity: Activity) : SensorEventListene
         addPanel(buildWatermarkTextView(el), (el.x * screenW).toInt(), (el.y * screenH).toInt(), Gravity.TOP or Gravity.START)
     }
 
+    private fun applyEdgeCutout(params: WindowManager.LayoutParams) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
+    }
+
     private fun addLogoOverlay(el: HudElementLayout, screenW: Int, screenH: Int) {
         val iconPx = dp(42f * el.scale)
         val params = WindowManager.LayoutParams(
@@ -1159,6 +1170,7 @@ class AngelicInGameOverlays(private val activity: Activity) : SensorEventListene
             WindowManager.LayoutParams.TYPE_APPLICATION_PANEL,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT
         ).apply {
@@ -1166,6 +1178,7 @@ class AngelicInGameOverlays(private val activity: Activity) : SensorEventListene
             x = (el.x * screenW).toInt().coerceIn(0, (screenW - iconPx).coerceAtLeast(0))
             y = (el.y * screenH).toInt().coerceIn(0, (screenH - iconPx).coerceAtLeast(0))
             token = activity.window.decorView.windowToken
+            applyEdgeCutout(this)
         }
         val view = buildLogoOverlayView(el)
         try {
@@ -1201,13 +1214,15 @@ class AngelicInGameOverlays(private val activity: Activity) : SensorEventListene
             WindowManager.LayoutParams.TYPE_APPLICATION_PANEL,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
             x = ((el.x * screenW) - boxPx / 2f).toInt().coerceIn(0, (screenW - boxPx).coerceAtLeast(0))
             y = ((el.y * screenH) - boxPx / 2f).toInt().coerceIn(0, (screenH - boxPx).coerceAtLeast(0))
             token = activity.window.decorView.windowToken
+            applyEdgeCutout(this)
         }
         try {
             wm.addView(view, params)
@@ -1223,6 +1238,7 @@ class AngelicInGameOverlays(private val activity: Activity) : SensorEventListene
             WindowManager.LayoutParams.TYPE_APPLICATION_PANEL,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT
         ).apply {
@@ -1230,6 +1246,7 @@ class AngelicInGameOverlays(private val activity: Activity) : SensorEventListene
             this.x = x
             this.y = y
             token = activity.window.decorView.windowToken
+            applyEdgeCutout(this)
         }
         try {
             wm.addView(view, params)

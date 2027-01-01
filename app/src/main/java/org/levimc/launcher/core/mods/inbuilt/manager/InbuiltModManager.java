@@ -368,17 +368,17 @@ public class InbuiltModManager {
     }
 
     public float getFloatingButtonXNorm() {
-        return Math.max(0f, Math.min(0.95f, prefs.getFloat(KEY_FLOATING_BTN_X_NORM, 0.025f)));
+        return Math.max(0f, Math.min(1.0f, prefs.getFloat(KEY_FLOATING_BTN_X_NORM, 0.025f)));
     }
 
     public float getFloatingButtonYNorm() {
-        return Math.max(0f, Math.min(0.92f, prefs.getFloat(KEY_FLOATING_BTN_Y_NORM, 0.24f)));
+        return Math.max(0f, Math.min(1.0f, prefs.getFloat(KEY_FLOATING_BTN_Y_NORM, 0.24f)));
     }
 
     public void setFloatingButtonNormalizedPos(float xNorm, float yNorm) {
         prefs.edit()
-                .putFloat(KEY_FLOATING_BTN_X_NORM, Math.max(0f, Math.min(0.95f, xNorm)))
-                .putFloat(KEY_FLOATING_BTN_Y_NORM, Math.max(0f, Math.min(0.92f, yNorm)))
+                .putFloat(KEY_FLOATING_BTN_X_NORM, Math.max(0f, Math.min(1.0f, xNorm)))
+                .putFloat(KEY_FLOATING_BTN_Y_NORM, Math.max(0f, Math.min(1.0f, yNorm)))
                 .commit();
     }
 
