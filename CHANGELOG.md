@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.7.1] - 2027-01-01
+
+### Fixed
+- **Free Edge-to-Edge HUD Movement (Invisible Barrier Removed):** Removed `getInsetsIgnoringVisibility(displayCutout() | systemBars())` clamping from `OverlayBounds.clampPosition()` so all module buttons, `FPS`, `CPS`, and the floating access icon can be dragged freely across the full display (`0..width-btnW`, `0..height-btnH`) including hidden status-bar, navigation-bar, and camera-cutout edges.
+- **Cutout Window Support:** Added `OverlayBounds.allowEdgeToEdgeCutout()` (`FLAG_LAYOUT_IN_SCREEN | FLAG_LAYOUT_NO_LIMITS` + `LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS` on API 30+ / `SHORT_EDGES` on API 28–29) to `BaseOverlayButton`, `FpsDisplayOverlay`, `CpsDisplayOverlay`, `ModMenuButton`, and `AngelicInGameOverlays`. Kept `clampSafePosition()` strictly for auto-centering the HUD editor toolbar clear of notches.
+- **Widened Normalized Edge Clamps:** Updated floating button coordinates to `0.0..1.0` (`InbuiltModManager`, `ModMenuButton`, `rust/angelic-config`) and widget drag/sync clamps to `0f..0.99f` (`custom_crosshair`: `0f..1f`).
+- Verified with **`364/364`** passing Android unit tests (`OverlayBoundsTest`: `3/3`, `AngelicSyncPolicyTest`: `7/7`, `FloatingOverlayPolicyTest`: `6/6`) and **`16/16`** passing Rust workspace tests.
+
 ## [2.7] - 2026-12-31
 
 ### Fixed

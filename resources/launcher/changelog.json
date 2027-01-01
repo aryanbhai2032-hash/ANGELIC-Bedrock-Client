@@ -1,8 +1,22 @@
 {
   "schemaVersion": 1,
-  "headline": "ANGELIC V2.7",
-  "summary": "Fixed settings, module toggles, favorites, and HUD layouts resetting on restart with bidirectional non-clobbering sync, restored dragging/resizing for all in-game module HUDs, fixed the HUD Editor open crash (ModMenuOverlay.hide NPE), staggered defaults, and added a Widgets switcher.",
+  "headline": "ANGELIC v2.7.1",
+  "summary": "Removed the invisible safe-inset barrier blocking HUD controls so all buttons, FPS, CPS, widgets, and the floating access icon move freely edge-to-edge across the full display.",
   "sections": [
+    {
+      "title": "v2.7.1 - Free Edge-to-Edge HUD Movement",
+      "items": [
+        {
+          "text": "Removed hidden status-bar, navigation-bar, and camera-cutout clamping from OverlayBounds.clampPosition() so every HUD control can be dragged right up to all four screen edges."
+        },
+        {
+          "text": "Enabled edge-to-edge cutout rendering on BaseOverlayButton, FpsDisplayOverlay, CpsDisplayOverlay, ModMenuButton, and AngelicInGameOverlays."
+        },
+        {
+          "text": "Widened floating button normalized bounds to 0.0-1.0 in Java and Rust and widget drag bounds to 0.0-0.99 (crosshair 0.0-1.0)."
+        }
+      ]
+    },
     {
       "title": "V2.7 - Persistence Fix, Module HUD Editor & Crash Fix",
       "items": [
